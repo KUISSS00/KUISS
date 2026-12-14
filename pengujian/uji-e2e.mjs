@@ -344,7 +344,7 @@ await ss(dh, "17-dosen-hp-editor");
 // ====================== config placeholder ======================
 const ctxP = await browser.newContext();
 const p = await ctxP.newPage();
-await p.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname), "../config.js"), "utf8") }));
+await p.route("**/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: 'var SUPABASE_URL = "https://GANTI-ID-PROJECT.supabase.co";\nvar SUPABASE_ANON_KEY = "GANTI-DENGAN-ANON-KEY";\n' }));
 await p.goto(BASE + "/mahasiswa.html");
 cek((await p.textContent("#daftarKuis")).includes("belum dikonfigurasi"), "config.js placeholder → pesan jelas (mahasiswa)");
 await p.goto(BASE + "/dosen.html");

@@ -25,9 +25,13 @@ img{max-width:100%;display:block}
 /* ---------- kepala ringkas & formal ---------- */
 .kepala{position:relative;z-index:5;height:80px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-left));
   background:linear-gradient(120deg,var(--z9),var(--z7));color:#fff;border-bottom:3px solid var(--emas);box-shadow:0 4px 14px rgba(6,78,59,.25)}
-.kepala img{width:48px;height:48px;border-radius:50%;background:#fff;padding:2px;flex:none;object-fit:contain}
+.kepala .plat{width:56px;height:56px;border-radius:14px;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.kepala .plat img{width:46px;height:46px;object-fit:contain}
+.kepala .label{flex:none;border:1px solid rgba(251,191,36,.6);color:var(--emas);font-size:12px;font-weight:700;letter-spacing:1.2px;padding:6px 12px;border-radius:8px;text-transform:uppercase}
+@media(max-width:560px){.kepala .label{display:none}}
 .kepala .jdl{min-width:0;flex:1}
-.kepala .jdl b{display:block;font-size:16px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kepala .jdl small{display:block;font-size:10.5px;letter-spacing:1.4px;color:#a7f3d0;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kepala .jdl b{display:block;font-family:Cambria,Georgia,"Times New Roman",serif;font-size:19px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .kepala .jdl span{display:block;font-size:12.5px;color:#d1fae5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kepala .jdl span i{color:var(--emas);font-style:normal}
 .wadah{max-width:980px;margin:0 auto;padding:18px 16px 40px}
@@ -52,15 +56,25 @@ img{max-width:100%;display:block}
 @keyframes muncul{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 /* ---------- beranda ---------- */
-.pahlawan{position:relative;border-radius:22px;overflow:hidden;min-height:230px;display:flex;align-items:flex-end;box-shadow:var(--bayang);
-  background:var(--z9) url(gambar/gedung-stain.jpg) center/cover no-repeat}
-.pahlawan::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,78,59,.05) 20%,rgba(6,78,59,.88) 100%)}
-.pahlawan .isi{position:relative;z-index:1;padding:22px;color:#fff}
-.pahlawan .isi small{display:inline-block;background:var(--emas);color:#422006;font-weight:700;border-radius:999px;padding:3px 10px;font-size:12px;letter-spacing:.3px}
-.pahlawan h1{margin:8px 0 4px;font-size:clamp(22px,4.6vw,32px);line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.3)}
-.pahlawan p{margin:0;color:#d1fae5;font-size:14.5px}
+.pahlawan{position:relative;border-radius:22px;overflow:hidden;min-height:340px;display:flex;align-items:center;box-shadow:var(--bayang);background:var(--z9)}
+.pahlawan>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 40%}
+.pahlawan::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,47,36,.94) 0%,rgba(6,78,59,.82) 38%,rgba(6,78,59,.18) 72%,rgba(6,78,59,0) 100%)}
+.pahlawan .isi{position:relative;z-index:1;padding:34px 34px 64px;color:#fff;max-width:560px}
+.pahlawan .isi small{display:inline-flex;align-items:center;gap:8px;color:var(--emas);font-weight:700;font-size:12px;letter-spacing:2px;text-transform:uppercase}
+.pahlawan .isi small::before{content:"";width:28px;height:2px;background:var(--emas)}
+.pahlawan h1{margin:12px 0 10px;font-family:Cambria,Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(26px,4.4vw,40px);line-height:1.15;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.pahlawan p{margin:0;color:#d1fae5;font-size:15px;max-width:440px}
+.pahlawan .dosen{margin-top:18px;display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:8px 14px;font-size:13.5px}
+.pahlawan .dosen b{color:#fff}
+.pahlawan .keterangan{position:absolute;right:14px;bottom:14px;z-index:1;font-size:12px;color:#fff;background:rgba(4,47,36,.72);border-left:3px solid var(--emas);padding:5px 10px;border-radius:8px}
+@media(max-width:700px){.pahlawan{min-height:0;align-items:flex-end}.pahlawan>img{object-position:70% 30%}
+  .pahlawan::after{background:linear-gradient(180deg,rgba(6,78,59,.15) 0%,rgba(6,78,59,.55) 40%,rgba(4,47,36,.95) 100%)}
+  .pahlawan .isi{padding:96px 20px 50px}.pahlawan h1{font-size:25px}.pahlawan p{font-size:14px}
+  .pahlawan .dosen{display:block;font-size:12.5px;padding:7px 12px}.pahlawan .dosen b{display:block}.pahlawan .keterangan{left:20px;right:auto;font-size:11px}}
+.angkat{position:relative;z-index:2}
+@media(min-width:780px){.angkat{margin-top:-44px;padding:0 18px}}
 .grid2{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
-@media(min-width:780px){.grid2{grid-template-columns:5fr 7fr}.pahlawan{min-height:300px}}
+@media(min-width:780px){.grid2{grid-template-columns:5fr 7fr;align-items:start}.pahlawan{min-height:340px}}
 .daftar-kuis{display:grid;gap:12px}
 .kuis-item{position:relative;border-radius:16px;padding:16px 16px 16px 20px;background:#fff;border:1px solid var(--garis);overflow:hidden;transition:transform .15s,box-shadow .15s}
 .kuis-item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--aksen,linear-gradient(var(--z5),var(--z7)))}
@@ -152,7 +166,12 @@ img{max-width:100%;display:block}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,30px);z-index:110;max-width:min(92vw,520px);padding:12px 16px;border-radius:14px;background:#0f172a;color:#fff;font-size:14.5px;box-shadow:var(--bayang);opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.galat{background:var(--merah)}.toast.sukses{background:var(--z7)}
-.kaki{text-align:center;color:var(--abu);font-size:12.5px;padding:10px 16px 26px}
+.kaki{margin-top:24px;background:linear-gradient(120deg,#042f24,var(--z9));color:#d1fae5;border-top:3px solid var(--emas);padding:22px 16px 26px}
+.kaki .dlm{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.kaki img{width:52px;height:auto;flex:none;background:#fff;border-radius:12px;padding:5px}
+.kaki b{display:block;color:#fff;font-family:Cambria,Georgia,serif;font-size:15px}
+.kaki span{font-size:12.5px}
+body.kerja .kaki{display:none}
 @media(max-width:420px){.kepala .jdl b{font-size:14.5px}.kartu{padding:16px}.soal{padding:15px}.waktu{font-size:16px;min-width:80px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
@@ -161,25 +180,29 @@ img{max-width:100%;display:block}
 <div class="latar-foto" id="latarFoto" hidden></div>
 
 <header class="kepala">
-  <img src="gambar/logo.png" alt="Logo STAIN Teungku Dirundeng Meulaboh" width="48" height="48">
+  <div class="plat"><img src="gambar/logo.png" alt="Logo STAIN Teungku Dirundeng Meulaboh" width="46" height="42"></div>
   <div class="jdl">
-    <b>STAIN Teungku Dirundeng Meulaboh</b>
-    <span>Kuis Online · <i id="namaDosen">Dr. Fadhlurrahman Armi, Lc., M.A.</i></span>
+    <small>Sekolah Tinggi Agama Islam Negeri</small>
+    <b>Teungku Dirundeng Meulaboh</b>
   </div>
+  <span class="label">Kuis Online</span>
 </header>
 
 <!-- ================= BERANDA ================= -->
 <main id="vAwal" class="wadah">
   <div id="pitaLanjut"></div>
   <section class="pahlawan muncul">
+    <img src="gambar/gedung-stain.jpg" alt="Gedung Pendidikan Terintegrasi STAIN Teungku Dirundeng Meulaboh" fetchpriority="high">
     <div class="isi">
-      <small>KUIS ONLINE MAHASISWA</small>
-      <h1>Selamat datang di Kuis Online</h1>
-      <p>Isi nama dan NIM Anda, lalu pilih kuis yang akan dikerjakan.</p>
+      <small>Portal Kuis Mahasiswa</small>
+      <h1>Kuis Online STAIN Teungku Dirundeng</h1>
+      <p>Isi identitas Anda dengan benar, lalu pilih kuis yang akan dikerjakan. Kerjakan dengan jujur dan teliti.</p>
+      <div class="dosen">Dosen pengampu: <b id="namaDosen">Dr. Fadhlurrahman Armi, Lc., M.A.</b></div>
     </div>
+    <span class="keterangan">Gedung Pendidikan Terintegrasi</span>
   </section>
 
-  <div class="grid2">
+  <div class="grid2 angkat">
     <section class="kartu muncul" style="animation-delay:.05s">
       <h2>Identitas Mahasiswa</h2>
       <label class="label" for="inNama">Nama lengkap</label>
@@ -268,7 +291,7 @@ img{max-width:100%;display:block}
   </section>
 </main>
 
-<footer class="kaki">© STAIN Teungku Dirundeng Meulaboh · Kuis Online</footer>
+<footer class="kaki"><div class="dlm"><img src="gambar/logo.png" alt="" width="52" height="47"><div><b>Sekolah Tinggi Agama Islam Negeri Teungku Dirundeng Meulaboh</b><span>Kuis Online · Meulaboh, Aceh Barat</span></div></div></footer>
 
 <div class="muat" id="muat" aria-live="polite"><div class="kotak"><div class="putar"></div><span id="muatTeks">Memuat…</span></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -434,7 +457,7 @@ function masukKerja(r, tersimpan) {
   S.batasMs = Date.parse(r.batas);
   simpanLokal();
   simpanLS("stain-aktif", { kuis: r.kuis.id, nim: r.nim, nama: r.nama, judul: r.kuis.judul });
-  $("#vAwal").hidden = true; $("#vHasil").hidden = true; $("#vKerja").hidden = false; $("#latarFoto").hidden = false;
+  $("#vAwal").hidden = true; $("#vHasil").hidden = true; $("#vKerja").hidden = false; $("#latarFoto").hidden = false; document.body.classList.add("kerja");
   $("#kJudul").textContent = r.kuis.judul;
   $("#kIdentitas").textContent = `${r.nama} · ${r.nim}`;
   $("#kJumlah").textContent = `${r.soal.length} soal · ${r.kuis.durasi_menit} menit`;
@@ -595,7 +618,7 @@ function selesaiKirim(h) {
   tampilHasil(h);
 }
 function tampilHasil(h) {
-  $("#vKerja").hidden = true; $("#vAwal").hidden = true; $("#vHasil").hidden = false; $("#latarFoto").hidden = false;
+  $("#vKerja").hidden = true; $("#vAwal").hidden = true; $("#vHasil").hidden = false; $("#latarFoto").hidden = false; document.body.classList.remove("kerja");
   window.scrollTo(0, 0);
   $("#hJudul").textContent = h.judul || "Hasil Kuis";
   $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`;

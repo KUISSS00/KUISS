@@ -23,10 +23,12 @@ h1,h2,h3{color:var(--z9);margin:0}
 a{color:var(--z7)}
 
 /* ---------- login ---------- */
-.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(150deg,var(--z9),var(--z7) 60%,#0b7a5a)}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,rgba(4,47,36,.93),rgba(6,78,59,.80) 55%,rgba(4,120,87,.62)),url(gambar/gedung-stain.jpg) center/cover no-repeat var(--z9)}
+.login .kaki-login{margin:16px 0 0;font-size:11.5px;color:var(--abu)}
 .login .kartu{width:100%;max-width:400px;padding:28px;text-align:center;border-top:4px solid var(--emas)}
-.login img{width:76px;height:76px;margin:0 auto 10px;border-radius:50%;object-fit:contain}
-.login h1{font-size:19px}
+.login img{width:92px;height:auto;margin:0 auto 12px;object-fit:contain}
+.login .instansi{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--z7);font-weight:700;margin:0}
+.login h1{font-size:22px;font-family:Cambria,Georgia,"Times New Roman",serif;margin-top:4px}
 .login p{color:var(--abu);margin:4px 0 18px;font-size:13.5px}
 .pin-wadah{position:relative}
 .pin-wadah .input{padding-right:96px;text-align:center;font-size:18px;letter-spacing:3px}
@@ -36,7 +38,7 @@ a{color:var(--z7)}
 .app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
 .sisi{background:linear-gradient(180deg,var(--z9),#053d2f);color:#e2fbe9;padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;border-right:3px solid var(--emas)}
 .merek{display:flex;align-items:center;gap:10px}
-.merek img{width:42px;height:42px;border-radius:50%;background:#fff;padding:2px;flex:none;object-fit:contain}
+.merek img{width:46px;height:46px;border-radius:12px;background:#fff;padding:4px;flex:none;object-fit:contain}
 .merek b{display:block;font-size:13.5px;color:#fff;line-height:1.25}
 .merek small{display:block;font-size:11.5px;color:#a7f3d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .merek div{min-width:0}
@@ -201,8 +203,9 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
 <section class="login" id="vLogin">
   <form class="kartu" id="formLogin" autocomplete="off">
     <img src="gambar/logo.png" alt="Logo STAIN Teungku Dirundeng Meulaboh">
+    <p class="instansi">STAIN Teungku Dirundeng Meulaboh</p>
     <h1>Panel Dosen</h1>
-    <p>Kuis Online · STAIN Teungku Dirundeng Meulaboh</p>
+    <p>Kuis Online · masuk dengan PIN dosen</p>
     <div id="pesanKonfig"></div>
     <label class="label" for="inPin" style="text-align:left">PIN Dosen</label>
     <div class="pin-wadah">
@@ -211,6 +214,7 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
     </div>
     <button class="tombol lebar" id="btnMasuk" style="margin-top:14px;padding:11px">Masuk</button>
     <p id="pesanLogin" style="color:var(--merah);margin:10px 0 0;min-height:20px;font-weight:600"></p>
+    <p class="kaki-login">Halaman khusus dosen. Mahasiswa gunakan tautan kuis dari dosen.</p>
   </form>
 </section>
 
