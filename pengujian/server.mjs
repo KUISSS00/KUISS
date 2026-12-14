@@ -37,7 +37,7 @@ if (!handler) throw new Error("Deno.serve tidak dipanggil");
 
 function aturPin(pin) {
   const h = crypto.createHash("sha256").update("stain:" + pin.toUpperCase()).digest("hex");
-  mock.data.config = mock.data.config.filter((r) => !["pin_hash", "pin_gagal", "pin_kunci"].includes(r.kunci));
+  mock.data.config = mock.data.config.filter((r) => !["pin_hash", "pin_gagal", "pin_kunci"].includes(r.kunci) && !r.kunci.startsWith("pin_gagal:"));
   mock.data.config.push({ kunci: "pin_hash", nilai: h });
 }
 function awal() {

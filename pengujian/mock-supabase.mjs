@@ -4,10 +4,10 @@
 export const MAX_ROWS = 1000;
 
 const skema = {
-  kuis: { pk: "id", unik: [["id"]], def: () => ({ deskripsi: "", durasi_menit: 30, buka: null, tutup: null, aktif: false, acak_soal: false, dibuat: new Date().toISOString(), diubah: new Date().toISOString() }) },
+  kuis: { pk: "id", unik: [["id"]], def: () => ({ deskripsi: "", durasi_menit: 30, buka: null, tutup: null, aktif: false, acak_soal: false, tampil_nilai: "segera", dibuat: new Date().toISOString(), diubah: new Date().toISOString() }) },
   soal: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "no"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ opsi: [], bobot: 1 }) },
   sesi: { pk: "id", unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ id: crypto.randomUUID(), urutan: {}, mulai: new Date().toISOString(), selesai: null }) },
-  log_jawaban: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"], sesi_id: ["sesi", "setnull"] }, def: () => ({ jawaban: {}, poin: 0, poin_maks: 0, skor: 0, benar: 0, jumlah: 0, detail: {}, mulai: null, waktu_kirim: new Date().toISOString(), durasi_detik: 0, otomatis: false, sesi_id: null }) },
+  log_jawaban: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"], sesi_id: ["sesi", "setnull"] }, def: () => ({ jawaban: {}, poin: 0, poin_maks: 0, skor: 0, benar: 0, jumlah: 0, detail: {}, koreksi: {}, mulai: null, waktu_kirim: new Date().toISOString(), durasi_detik: 0, otomatis: false, sesi_id: null }) },
   config: { pk: "kunci", unik: [["kunci"]], def: () => ({ nilai: "" }) },
 };
 

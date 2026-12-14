@@ -7,11 +7,10 @@
 <meta name="description" content="Kuis online mahasiswa STAIN Teungku Dirundeng Meulaboh">
 <title>Kuis Online — STAIN Teungku Dirundeng Meulaboh</title>
 <link rel="icon" href="gambar/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="preload" href="font/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="gambar/gedung-stain.jpg">
 <style>
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;src:url(font/plus-jakarta-sans.woff2) format("woff2")}
 :root{
   --z950:#032b21;--z9:#064e3b;--z8:#065f46;--z7:#047857;--z6:#059669;--z5:#10b981;--z1:#d1fae5;--z0:#ecfdf5;
   --emas:#fbbf24;--emas6:#d97706;--emas7:#b45309;--merah:#dc2626;
@@ -242,6 +241,25 @@ body.kerja .kepala{position:relative}
 .kaki .hak{font-size:12px;color:#8fb8a6}
 body.kerja .kaki{display:none}
 @media(max-width:420px){.kartu{padding:18px}.soal{padding:18px}.waktu{font-size:17px;min-width:96px}}
+.ar{font-family:"Noto Naskh Arabic","Amiri","Scheherazade New","Traditional Arabic","Arabic Typesetting","Geeza Pro",serif;font-size:1.3em;line-height:1.9;unicode-bidi:isolate}
+.terkirim{display:flex;flex-direction:column;align-items:center;gap:10px;margin:6px 0 18px;text-align:center}
+.terkirim .cek{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:var(--z0);color:var(--z7);border:2px solid #a7f3d0;animation:muncul .5s both}
+.terkirim .cek svg{width:42px;height:42px}
+.terkirim b{font-size:19px;color:var(--tinta)}
+.terkirim p{margin:0;color:var(--abu);font-size:14px;max-width:360px}
+.soal.sorot{box-shadow:0 0 0 3px #fca5a5,var(--bayang);transition:box-shadow .2s}
+.loncat{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.loncat button{min-width:38px;height:38px;border-radius:10px;border:1.5px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:700;cursor:pointer}
+.loncat button:hover{background:#fee2e2}
+@media(max-width:560px){
+  .sampul .wadah{padding-top:40px;padding-bottom:80px}
+  .sampul p{display:none}
+  .sampul h1{font-size:26px;margin:10px 0 8px}
+  .sampul p{font-size:14px}
+  .fakta,.keterangan{display:none}
+  .dosen-chip{margin-top:14px;padding:8px 12px 8px 8px}
+  .dosen-chip .av{width:32px;height:32px;font-size:12.5px}
+}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -364,6 +382,10 @@ body.kerja .kaki{display:none}
   <section class="kartu hasil muncul">
     <div class="pita-atas"><small>Hasil Kuis</small><h2 id="hJudul">Hasil Kuis</h2><div id="hIdentitas"></div></div>
     <div class="isi">
+      <div class="terkirim" id="hTerkirim" hidden>
+        <div class="cek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <b>Jawaban Anda sudah terkirim</b><p id="hPesan"></p>
+      </div>
       <div class="cincin" id="hCincin">
         <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
           <defs><linearGradient id="gradCincin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs>
@@ -541,6 +563,14 @@ async function mulaiKuis(kuisId, lanjutkan = false) {
     const r = await panggil("mulai", { kuis: kuisId, nama: id.nama, nim: id.nim, token: tersimpan?.token });
     masukKerja(r, tersimpan);
   } catch (e) {
+    if (/sudah mengerjakan/.test(e.message)) {
+      try {
+        const h = await panggil("nilaiSaya", { kuis: kuisId, nama: id.nama, nim: id.nim });
+        const a = bacaLS("stain-aktif"); if (a && a.kuis === kuisId && a.nim === id.nim) { hapusLS("stain-aktif"); hapusLS(kunciSesi(kuisId, id.nim)); cekBelumTerkirim(); }
+        toast("Anda sudah mengerjakan kuis ini. Berikut hasil yang tercatat.");
+        return tampilHasil(h);
+      } catch (e2) { e = e2; }
+    }
     toast(e.message, "galat");
     if (/sudah mengerjakan|sudah habis/.test(e.message)) {
       const a = bacaLS("stain-aktif"); if (a && a.kuis === kuisId && a.nim === id.nim) { hapusLS("stain-aktif"); hapusLS(kunciSesi(kuisId, id.nim)); cekBelumTerkirim(); }
@@ -549,6 +579,12 @@ async function mulaiKuis(kuisId, lanjutkan = false) {
 }
 
 /* =========================== pengerjaan =========================== */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-loncat]"); if (!b) return;
+  const batal = document.querySelector("#modalWadah [data-v='0']"); if (batal) batal.click();
+  const el = document.getElementById("soal-" + b.dataset.loncat);
+  if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("sorot"); setTimeout(() => el.classList.remove("sorot"), 1600); }
+});
 function masukKerja(r, tersimpan) {
   const jawaban = tersimpan && tersimpan.sesi === r.sesi ? tersimpan.jawaban || {} : {};
   S = { ...r, jawaban };
@@ -574,19 +610,19 @@ function renderSoal() {
       const kotak = s.jenis === "PGK";
       isi = `<div class="pilihan" role="${kotak ? "group" : "radiogroup"}">${s.opsi.map((o, j) =>
         `<button type="button" class="opsi ${kotak ? "kotak" : ""}" role="${kotak ? "checkbox" : "radio"}" aria-checked="false" data-s="${esc(s.id)}" data-v="${o.i}">
-          <span class="hrf">${HURUF[j]}</span><span class="t">${esc(o.t)}</span></button>`).join("")}</div>`;
+          <span class="hrf">${HURUF[j]}</span><span class="t" dir="auto">${tks(o.t)}</span></button>`).join("")}</div>`;
       if (kotak) isi = `<p style="margin:-6px 0 10px;font-size:13px;color:var(--emas7);font-weight:600">Pilih semua jawaban yang benar (bisa lebih dari satu).</p>` + isi;
     } else if (s.jenis === "BS") {
       isi = `<div class="bs" role="radiogroup">
         <button type="button" class="opsi" role="radio" aria-checked="false" data-s="${esc(s.id)}" data-v="true"><span class="t">✔ Benar</span></button>
         <button type="button" class="opsi" role="radio" aria-checked="false" data-s="${esc(s.id)}" data-v="false"><span class="t">✘ Salah</span></button></div>`;
     } else {
-      isi = `<input class="input" data-is="${esc(s.id)}" maxlength="500" autocomplete="off" placeholder="Ketik jawaban singkat Anda">`;
+      isi = `<input class="input" data-is="${esc(s.id)}" dir="auto" maxlength="500" autocomplete="off" placeholder="Ketik jawaban singkat Anda">`;
     }
     const jenisTeks = { PG: "Pilihan ganda", PGK: "Pilihan ganda (jawaban lebih dari satu)", BS: "Benar / Salah", IS: "Isian singkat" }[s.jenis];
     return `<section class="soal" id="soal-${i}" data-id="${esc(s.id)}">
       <div class="kp"><span class="no">${i + 1}</span><span class="lencana abu">${jenisTeks}</span>${s.bobot !== 1 ? `<span class="lencana emas">Bobot ${angka(s.bobot)}</span>` : ""}</div>
-      <p class="tks">${esc(s.teks)}</p>${isi}</section>`;
+      <p class="tks">${tks(s.teks)}</p>${isi}</section>`;
   }).join("");
   $("#kSoal").innerHTML = html;
   $("#kNav").innerHTML = S.soal.map((s, i) => `<button type="button" data-ke="${i}" aria-label="Soal ${i + 1}">${i + 1}</button>`).join("");
@@ -675,9 +711,11 @@ function jawabanBersih() {
 async function kirimJawaban(otomatis) {
   if (!S || mengirim) return;
   if (!otomatis) {
-    const kosong = S.soal.filter((s) => !terjawab(s)).length;
+    const belum = S.soal.map((s, i) => (terjawab(s) ? -1 : i)).filter((i) => i >= 0), kosong = belum.length;
     const ok = await modal({ judul: "Kirim jawaban?",
-      isi: kosong ? `<p style="margin:0">Masih ada <b style="color:var(--merah)">${kosong} soal</b> yang belum dijawab. Jawaban yang sudah dikirim tidak dapat diubah.</p>`
+      isi: kosong ? `<p style="margin:0">Masih ada <b style="color:var(--merah)">${kosong} soal</b> yang belum dijawab. Ketuk nomor untuk langsung ke soalnya:</p>
+          <div class="loncat">${belum.map((i) => `<button type="button" data-loncat="${i}" aria-label="Ke soal ${i + 1}">${i + 1}</button>`).join("")}</div>
+          <p style="margin:12px 0 0;font-size:13.5px;color:var(--abu)">Jawaban yang sudah dikirim tidak dapat diubah.</p>`
                   : `<p style="margin:0">Semua soal sudah dijawab. Jawaban yang sudah dikirim tidak dapat diubah.</p>`,
       ya: "Kirim Sekarang", tidak: "Periksa Lagi", jenisYa: "emas" });
     if (!ok) return;
@@ -720,6 +758,13 @@ function tampilHasil(h) {
   $("#vKerja").hidden = true; $("#vAwal").hidden = true; $("#vHasil").hidden = false; $("#latarFoto").hidden = false; document.body.classList.remove("kerja");
   window.scrollTo(0, 0);
   $("#hJudul").textContent = h.judul || "Hasil Kuis";
+  const tampil = h.tampil !== false;
+  $("#hTerkirim").hidden = tampil; $("#hCincin").hidden = !tampil; $("#hPujian").hidden = !tampil; $(".hasil .statistik").hidden = !tampil;
+  if (!tampil) {
+    $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`; $("#hPesan").textContent = h.pesan || "";
+    $("#hWaktu").textContent = (h.sudah_ada ? "Jawaban tercatat · " : "Terkirim · ") + fmtWaktu(h.waktu_kirim);
+    return;
+  }
   $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`;
   $("#hBenar").textContent = h.benar; $("#hJumlah").textContent = h.jumlah;
   $("#hPoin").textContent = `${angka(h.poin)}/${angka(h.poin_maks)}`;
@@ -753,6 +798,9 @@ window.addEventListener("beforeunload", (e) => { if (S && !mengirim) { simpanLok
 document.addEventListener("visibilitychange", () => { if (S && document.visibilityState === "hidden") simpanLokal(); else if (S) detak(); });
 
 /* =========================== mulai =========================== */
+const RE_ARAB = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s\d\u0660-\u0669().,:;!?\u060C\u061B\u061F-]*[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
+/** Bungkus potongan teks Arab (setelah di-escape) agar tampil kanan-ke-kiri dengan huruf Arab yang jelas. */
+function tks(v) { return esc(v).replace(RE_ARAB, (m) => `<span class="ar" dir="rtl" lang="ar">${m}</span>`); }
 function inisial(nama) {
   const k = String(nama).split(",")[0].split(/\s+/).filter((w) => w && !/\.$/.test(w));
   return ((k[0] || "")[0] || "").concat((k[1] || "")[0] || "").toUpperCase() || "D";

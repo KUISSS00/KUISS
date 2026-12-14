@@ -4,10 +4,10 @@ const BASE = process.env.BASE || "http://localhost:8787";
 const ANON = "uji-anon-key";
 const PIN = "Rahasia123";
 
-async function api(fn, args) {
+async function api(fn, args, ip) {
   const r = await fetch(BASE + "/functions/v1/api", {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: ANON, Authorization: "Bearer " + ANON },
+    headers: { "Content-Type": "application/json", apikey: ANON, Authorization: "Bearer " + ANON, ...(ip ? { "x-forwarded-for": ip } : {}) },
     body: JSON.stringify({ fn, args }),
   });
   assert.equal(r.status, 200);
@@ -130,6 +130,54 @@ await dosen("hapusKuis", { id: KP });
 { await dosen("pengaturan", { pin_baru: "baru99" }); const e = await api("dosen", { pin: PIN, aksi: "data" }); assert.match(e.err, /PIN salah/);
   await ok("dosen", { pin: "BARU99", aksi: "pengaturan", data: { pin_baru: PIN } }); lulus("ganti PIN lewat pengaturan"); }
 
+// login token & perangkat tepercaya
+let SESI, PERANGKAT;
+{ const r = await ok("masuk", { pin: PIN }); assert.match(r.token, /^sesi\./); assert.match(r.perangkat, /^prkt\./); assert.ok(r.data.kuis);
+  SESI = r.token; PERANGKAT = r.perangkat;
+  const d = await ok("dosen", { token: SESI, aksi: "data" }); assert.ok(d.kuis);
+  const e = await api("dosen", { token: SESI.slice(0, -2) + "00", aksi: "data" }); assert.match(e.err, /Sesi login sudah berakhir/);
+  const e2 = await api("dosen", { token: "sesi.1.abc.def", aksi: "data" }); assert.match(e2.err, /Sesi login/);
+  const r2 = await ok("masuk", { pin: PIN, perangkat: PERANGKAT }); assert.equal(r2.perangkat, PERANGKAT);
+  lulus("masuk → token sesi + perangkat; token palsu ditolak"); }
+
+// rincian jawaban & koreksi manual
+{ const j = await dosen("jawaban", { id: K, nim: "2301002" }); assert.equal(j.mahasiswa.skor, 57.14); assert.equal(j.soal.length, 4); assert.ok(j.bisa_koreksi);
+  const pgk = j.soal.find((s) => s.jenis === "PGK"); assert.deepEqual(pgk.jawaban, [0, 1]); assert.equal(pgk.benar, false); assert.deepEqual(pgk.kunci, [0, 1, 3]);
+  const k1 = await dosen("koreksi", { id: K, nim: "2301002", soal_id: pgk.id, nilai: true }); assert.equal(k1.mahasiswa.skor, 100); assert.equal(k1.soal.find((s) => s.id === pgk.id).koreksi, true);
+  const hs = await dosen("hasil", { id: K }); assert.equal(hs.peserta.find((p) => p.nim === "2301002").skor, 100);
+  const a = await dosen("analisis", { id: K }); assert.equal(a.soal[1].benar, 2);
+  const k2 = await dosen("koreksi", { id: K, nim: "2301002", soal_id: pgk.id, nilai: null }); assert.equal(k2.mahasiswa.skor, 57.14);
+  lulus("rincian jawaban + koreksi manual (57,14 → 100 → kembali 57,14)"); }
+{ await dosen("koreksi", { id: K, nim: "2301002", soal_id: (await dosen("jawaban", { id: K, nim: "2301002" })).soal[1].id, nilai: true });
+  const ds2 = await dosen("soal", { id: K }); const r = await dosen("simpanKuis", { ...ds2.kuis, soal: ds2.soal });
+  assert.equal(r.dinilai_ulang, 3); const j = await dosen("jawaban", { id: K, nim: "2301002" }); assert.equal(j.mahasiswa.skor, 100);
+  await dosen("koreksi", { id: K, nim: "2301002", soal_id: j.soal[1].id, nilai: null }); lulus("koreksi tetap berlaku saat kuis dinilai ulang"); }
+{ const { id: KT } = await dosen("simpanKuis", { judul: "Isian", durasi_menit: 5, aktif: true, soal: [{ jenis: "IS", teks: "Penyusun Shahih?", kunci: "Bukhari" }] });
+  const s = await ok("mulai", { kuis: KT, nama: "Fajar", nim: "2301010" }); const h = await ok("kirim", { sesi: s.sesi, token: s.token, jawaban: { [s.soal[0].id]: "Bukhori" } }); assert.equal(h.skor, 0);
+  const r = await dosen("tambahKunci", { soal_id: Number(s.soal[0].id), teks: "Bukhori" }); assert.equal(r.dinilai_ulang, 1); assert.equal(r.kunci, "Bukhari;Bukhori");
+  const j = await dosen("jawaban", { id: KT, nim: "2301010" }); assert.equal(j.mahasiswa.skor, 100);
+  await dosen("hapusKuis", { id: KT }); lulus("tambah jawaban ke kunci isian → semua dinilai ulang"); }
+
+// pengaturan tampil nilai
+{ const { id: KN } = await dosen("simpanKuis", { judul: "Nilai nanti", durasi_menit: 5, aktif: true, tampil_nilai: "tutup", soal: [soal[2]] });
+  assert.equal((await dosen("soal", { id: KN })).kuis.tampil_nilai, "tutup");
+  const s = await ok("mulai", { kuis: KN, nama: "Gina", nim: "2301011" });
+  const h = await ok("kirim", { sesi: s.sesi, token: s.token, jawaban: { [s.soal[0].id]: true } });
+  assert.equal(h.tampil, false); assert.equal(h.skor, undefined); assert.match(h.pesan, /setelah kuis ditutup/);
+  const e = await api("mulai", { kuis: KN, nama: "Gina", nim: "2301011" }); assert.match(e.err, /sudah mengerjakan/);
+  const n1 = await ok("nilaiSaya", { kuis: KN, nama: "gina", nim: "2301011" }); assert.equal(n1.tampil, false); assert.equal(n1.skor, undefined);
+  await dosen("status", { id: KN, aktif: false });
+  const n2 = await ok("nilaiSaya", { kuis: KN, nama: "Gina", nim: "2301011" }); assert.equal(n2.tampil, true); assert.equal(n2.skor, 100);
+  const e2 = await api("nilaiSaya", { kuis: KN, nama: "Orang Lain", nim: "2301011" }); assert.match(e2.err, /nama persis sama/);
+  const r = await dosen("simpanKuis", { ...(await dosen("soal", { id: KN })).kuis, tampil_nilai: "tidak", soal: (await dosen("soal", { id: KN })).soal });
+  const n3 = await ok("nilaiSaya", { kuis: KN, nama: "Gina", nim: "2301011" }); assert.equal(n3.tampil, false); assert.match(n3.pesan, /diumumkan/); assert.ok(r.terkunci);
+  await dosen("hapusKuis", { id: KN }); lulus("tampil nilai: setelah ditutup / tidak ditampilkan + nilaiSaya"); }
+{ const h = await ok("nilaiSaya", { kuis: K, nama: "Ali Akbar", nim: "2301001" }); assert.equal(h.tampil, true); assert.equal(typeof h.skor, "number"); lulus("nilaiSaya (tampil segera) mengembalikan skor"); }
+
+// cadangan
+{ const c = await dosen("cadangan"); assert.equal(c.aplikasi, "kuis-online-stain"); assert.ok(c.kuis.some((k) => k.id === K)); assert.ok(c.soal.length >= 4); assert.ok(c.nilai.length >= 3);
+  assert.ok(!JSON.stringify(c).includes('"token"')); lulus("cadangan berisi kuis, soal, nilai (tanpa token sesi)"); }
+
 // kunci jawaban tidak bocor ke mahasiswa
 { const cat = await uji("catatan"); assert.ok(cat.length > 10);
   for (const c of cat) { assert.ok(!/"kunci"/.test(c.respons), "kunci bocor: " + c.respons.slice(0, 200)); assert.ok(!/Al Qur'an|Alquran/i.test(c.respons), "kunci IS bocor"); assert.ok(!/"detail"|"jawaban"/.test(c.respons)); }
@@ -140,6 +188,13 @@ await dosen("hapusKuis", { id: KP });
   for (let i = 0; i < 10; i++) e = await api("dosen", { pin: "x" + i, aksi: "data" });
   assert.match(e.err, /dikunci selama 15 menit/); assert.ok(Date.now() - t0 >= 14000, "jeda 1,5 dtk");
   const e2 = await api("dosen", { pin: PIN, aksi: "data" }); assert.match(e2.err, /Coba lagi dalam 15 menit/);
-  lulus("10 PIN salah → jeda 1,5 dtk tiap salah, kunci 15 menit (PIN benar pun ditolak)"); }
+  lulus("10 PIN salah → jeda 1,5 dtk tiap salah, kunci 15 menit (PIN benar pun ditolak)");
+  const lain = await api("dosen", { pin: PIN, aksi: "data" }, "10.9.9.9"); assert.ok(lain.ok, "jaringan lain tidak ikut terkunci");
+  const p = await api("masuk", { pin: PIN, perangkat: PERANGKAT }); assert.ok(p.ok, "perangkat tepercaya tetap bisa masuk");
+  const t = await api("dosen", { token: SESI, aksi: "data" }); assert.ok(t.ok, "token sesi tetap berlaku");
+  lulus("kunci hanya untuk jaringan itu; perangkat tepercaya & token sesi tetap bisa"); }
+{ await ok("dosen", { token: SESI, aksi: "pengaturan", data: { pin_baru: "LainLagi1" } }).then((r) => assert.ok(r.token));
+  const e = await api("dosen", { token: SESI, aksi: "data" }); assert.match(e.err, /Sesi login/);
+  lulus("ganti PIN → semua token lama batal"); }
 
 console.log(`\nSemua ${n} uji API lulus.`);

@@ -144,6 +144,12 @@ async function jawabSemua(page, benar = true) {
     else if (t.includes("Rawi")) await pilih(benar ? "Abu Hurairah" : "Aisyah");
   }
 }
+await m.click("#btnKirim");
+await m.waitForSelector(".modal .loncat button");
+cek(await m.locator(".modal [data-loncat]").count() === 5, "konfirmasi kirim menampilkan nomor soal yang belum dijawab");
+await m.click('[data-loncat="3"]');
+await jeda(300);
+cek(await m.locator(".modal").count() === 0 && await m.evaluate(() => document.querySelector("#soal-3").classList.contains("sorot")), "ketuk nomor → langsung ke soal itu");
 await jawabSemua(m, true);
 await jeda(400);
 cek((await m.textContent("#kTerjawab")).startsWith("5/5"), "progres 5/5 terjawab");
@@ -163,7 +169,8 @@ await m.click("#btnKembali");
 await m.click(`[data-mulai="${KID}"]`);
 await m.click('.modal [data-v="1"]');
 await m.waitForFunction(() => document.querySelector("#toast").textContent.includes("sudah mengerjakan"));
-cek(true, "NIM yang sama tidak bisa mengulang");
+await m.waitForSelector("#vHasil:not([hidden])"); await jeda(1900);
+cek((await m.textContent("#hSkor")) === "100" && await m.isHidden("#vKerja"), "NIM yang sama tidak bisa mengulang, hasil tercatat ditampilkan");
 
 // ====================== MAHASISWA (HP 390px) ======================
 const ctxH = await browser.newContext({ ...devices["iPhone 13"] });
@@ -277,6 +284,21 @@ await d.click('.modal [data-v="1"]');
 await d.waitForSelector(".toast.on.sukses");
 await jeda(500);
 cek(!(await d.textContent("#hIsi")).includes("Citra Lestari"), "reset mahasiswa menghapus sesi");
+// rincian jawaban + koreksi manual
+await d.click('[data-detail="2301010001"]');
+await d.waitForSelector("#hIsi .butir");
+const skorAwal = await d.textContent(".skor-besar");
+cek(await d.locator("#hIsi .butir").count() === 5 && skorAwal === "83,33", "rincian jawaban mahasiswa (5 soal, kunci terlihat dosen)");
+await ss(d, "13b-dosen-rincian-jawaban");
+await d.locator('[data-koreksi="0"]').first().click();
+await d.waitForSelector(".toast.on.sukses");
+await d.waitForFunction((x) => document.querySelector(".skor-besar").textContent !== x, skorAwal);
+cek((await d.textContent("#hIsi")).includes("Dikoreksi dosen"), "koreksi manual: anggap salah → nilai turun");
+await d.click('[data-koreksi=""]');
+await d.waitForFunction((x) => document.querySelector(".skor-besar")?.textContent === x, skorAwal);
+cek(true, "kembalikan penilaian otomatis → nilai kembali seperti semula");
+await d.click('#hIsi [data-a="segar"]');
+await d.waitForSelector("#hIsi table");
 // rekap
 await d.click('[data-hal="rekap"]');
 await d.waitForSelector("#rTabel table");
@@ -318,7 +340,22 @@ await d.waitForFunction(() => document.querySelector("#toast").textContent.inclu
 cek(true, "ganti PIN dari Pengaturan");
 await d.reload();
 await d.waitForSelector("#vApp:not([hidden]) #pNama");
-cek(true, "sesi tetap masuk setelah muat ulang (PIN baru di sessionStorage)");
+const simpanan = await d.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage));
+cek(!/baru2026|rahasia123/i.test(simpanan) && simpanan.includes("sesi."), "sesi tetap masuk setelah muat ulang (token, PIN tidak disimpan di browser)");
+// cadangan & impor
+const [unduhC] = await Promise.all([d.waitForEvent("download"), d.click("#pCadangan")]);
+const cad = JSON.parse(fs.readFileSync(await unduhC.path(), "utf8"));
+cek(cad.aplikasi === "kuis-online-stain" && cad.kuis.length >= 2 && cad.nilai.length >= 2, "unduh cadangan JSON (kuis, soal, nilai)");
+const fileCad = path.join(SS, "cadangan-uji.json"); fs.writeFileSync(fileCad, JSON.stringify(cad));
+const nKuis = cad.kuis.length;
+await d.setInputFiles("#pImpor", fileCad);
+await d.waitForSelector(".modal [data-imp]");
+await d.locator(".modal [data-imp]").nth(1).uncheck();
+await d.click('.modal [data-v="1"]');
+await d.waitForFunction(() => document.querySelector("#toast").textContent.includes("berhasil diimpor"));
+const dataImp = await uji("data");
+cek(dataImp.kuis.length === nKuis + 1 && dataImp.kuis.filter((k) => !k.aktif).length >= 1, "impor kuis terpilih dari cadangan (sebagai kuis tertutup)");
+fs.unlinkSync(fileCad);
 await d.click('[data-keluar]');
 await d.fill("#inPin", "Baru2026"); await d.click("#btnMasuk");
 await d.waitForSelector("#vApp:not([hidden]) #pNama");
@@ -326,9 +363,11 @@ cek(true, "login dengan PIN baru");
 
 // ====================== DOSEN (HP 390px) ======================
 const ctxDH = await browser.newContext({ ...devices["iPhone 13"] });
-await ctxDH.addInitScript(() => sessionStorage.setItem("stain-pin", "Baru2026"));
 const dh = await ctxDH.newPage(); pantauKonsol(dh, "dosen-hp");
 await dh.goto(BASE + "/dosen.html");
+await dh.fill("#inPin", "Baru2026"); await dh.tap("#btnMasuk");
+await dh.waitForSelector("#vApp:not([hidden])");
+cek(await dh.isVisible(".keluar-hp"), "HP dosen: tombol keluar terlihat di bilah atas");
 for (const hal of ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan"]) {
   await dh.tap(`[data-hal="${hal}"]`);
   await dh.waitForFunction(() => !document.querySelector("#utama .kerangka"), null, { timeout: 8000 }).catch(() => {});

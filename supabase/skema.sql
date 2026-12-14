@@ -19,6 +19,7 @@ create table if not exists public.kuis (
   tutup         timestamptz,
   aktif         boolean not null default false,
   acak_soal     boolean not null default false,
+  tampil_nilai  text not null default 'segera' check (tampil_nilai in ('segera', 'tutup', 'tidak')),
   dibuat        timestamptz not null default now(),
   diubah        timestamptz not null default now()
 );
@@ -67,6 +68,7 @@ create table if not exists public.log_jawaban (
   benar         integer not null default 0,
   jumlah        integer not null default 0,
   detail        jsonb not null default '{}'::jsonb,
+  koreksi       jsonb not null default '{}'::jsonb,  -- koreksi manual dosen per soal
   mulai         timestamptz,
   waktu_kirim   timestamptz not null default now(),
   durasi_detik  integer not null default 0,
@@ -119,7 +121,7 @@ with p(pin) as (
   where upper(trim(pin)) <> 'PIN-BARU-ANDA' and length(trim(pin)) >= 4
 ), buka_kunci as (
   delete from public.config
-  where kunci in ('pin_gagal', 'pin_kunci') and exists (select 1 from sah)
+  where (kunci in ('pin_gagal', 'pin_kunci') or kunci like 'pin_gagal:%') and exists (select 1 from sah)
 )
 insert into public.config (kunci, nilai)
 select 'pin_hash', encode(extensions.digest('stain:' || upper(pin), 'sha256'), 'hex') from sah

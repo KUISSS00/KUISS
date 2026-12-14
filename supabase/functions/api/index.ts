@@ -4,7 +4,8 @@
 //
 //  Klien memanggil POST { fn, args } dan menerima { ok: ... } atau
 //  { err: "pesan" } (selalu HTTP 200 untuk kesalahan aplikasi).
-//  fn: info, mulai, kirim, dosen(pin, aksi, data)
+//  fn: info, mulai, kirim, nilaiSaya, masuk(pin, perangkat),
+//      dosen(token | pin, aksi, data)
 //
 //  SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY sudah tersedia otomatis
 //  di server Supabase. JANGAN menaruh service role key di kode klien.
@@ -16,6 +17,11 @@ const BATAS_GAGAL_PIN = 10;
 const LAMA_KUNCI_MENIT = 15;
 const JEDA_PIN_SALAH_MS = 1500;
 const UKURAN_HALAMAN = 1000; // batas baris per query Supabase
+const LAMA_SESI_DOSEN_MS = 12 * 3600_000; // token login dosen
+const LAMA_PERANGKAT_MS = 180 * 24 * 3600_000; // tanda "perangkat tepercaya"
+const TAMPIL_NILAI = ["segera", "tutup", "tidak"];
+const PESAN_MIGRASI =
+  "Database perlu diperbarui: jalankan isi file supabase/migrasi-02.sql di SQL Editor Supabase (lihat README), lalu coba lagi.";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -110,6 +116,23 @@ function samaAman(a: string, b: string): boolean {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
+async function hmacHex(kunci: string, pesan: string): Promise<string> {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(kunci), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, enc.encode(pesan));
+  return Array.from(new Uint8Array(sig), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+/** Token bertanda tangan (stateless). Kuncinya diturunkan dari hash PIN, jadi
+ *  semua token otomatis batal ketika PIN diganti. Format: jenis.kedaluwarsa.acak.tanda */
+async function buatToken(jenis: string, pinHash: string, lamaMs: number): Promise<string> {
+  const isi = `${jenis}.${Date.now() + lamaMs}.${tokenAcak().slice(0, 16)}`;
+  return `${isi}.${await hmacHex("stain-token:" + pinHash, isi)}`;
+}
+async function tokenSah(t: any, jenis: string, pinHash: string): Promise<boolean> {
+  const b = String(t ?? "").split(".");
+  if (b.length !== 4 || b[0] !== jenis || !(Number(b[1]) > Date.now()) || !pinHash) return false;
+  return samaAman(await hmacHex("stain-token:" + pinHash, b.slice(0, 3).join(".")), b[3]);
+}
 function bulat(n: number, d = 2): number {
   const f = 10 ** d;
   return Math.round((n + Number.EPSILON) * f) / f;
@@ -171,6 +194,13 @@ function ringkasKuis(k: any, jumlahSoal: number) {
     status: statusKuis(k),
   };
 }
+/** Apakah mahasiswa boleh melihat nilainya sekarang (pengaturan per kuis). */
+function bolehLihatNilai(k: any): boolean {
+  const t = k?.tampil_nilai ?? "segera";
+  if (t === "segera") return true;
+  if (t === "tutup") return ["nonaktif", "berakhir"].includes(statusKuis(k));
+  return false;
+}
 async function hitungSoal(ids: string[]): Promise<Record<string, number>> {
   const n: Record<string, number> = {};
   if (!ids.length) return n;
@@ -228,13 +258,18 @@ function jawabanBenar(s: any, v: any): boolean {
   }
   return false;
 }
-function nilai(soal: any[], jawaban: Record<string, any>) {
+/** Benar/salah satu soal untuk satu log, memperhitungkan koreksi manual dosen. */
+function benarDenganKoreksi(s: any, jawaban: Record<string, any>, koreksi: Record<string, any> | null): boolean {
+  const kx = koreksi?.[String(s.id)];
+  return typeof kx === "boolean" ? kx : jawabanBenar(s, jawaban?.[String(s.id)] ?? null);
+}
+function nilai(soal: any[], jawaban: Record<string, any>, koreksi: Record<string, any> | null = null) {
   let poin = 0, maks = 0, benar = 0;
   const detail: Record<string, boolean> = {};
   for (const s of soal) {
     const b = Number(s.bobot) || 1;
     maks += b;
-    const ok = jawabanBenar(s, jawaban[String(s.id)] ?? null);
+    const ok = benarDenganKoreksi(s, jawaban, koreksi);
     detail[String(s.id)] = ok;
     if (ok) {
       poin += b;
@@ -382,7 +417,21 @@ async function mulai(args: any, ulang = false): Promise<any> {
 }
 
 function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
+  if (!bolehLihatNilai(k)) {
+    return {
+      judul: k?.judul ?? "",
+      nama: log.nama,
+      nim: log.nim,
+      waktu_kirim: log.waktu_kirim,
+      sudah_ada: sudahAda,
+      tampil: false,
+      pesan: (k?.tampil_nilai ?? "") === "tutup"
+        ? "Nilai dapat dilihat setelah kuis ditutup. Buka kembali tautan kuis ini lalu masukkan nama dan NIM yang sama."
+        : "Nilai akan diumumkan langsung oleh dosen.",
+    };
+  }
   return {
+    tampil: true,
     judul: k?.judul ?? "",
     nama: log.nama,
     nim: log.nim,
@@ -448,32 +497,75 @@ async function kirim(args: any) {
   return hasilUntukMahasiswa(data, k, false);
 }
 
+/** Mahasiswa yang sudah mengirim dapat melihat kembali hasilnya (sesuai pengaturan tampil nilai). */
+async function nilaiSaya(args: any) {
+  const nim = normNim(args?.nim);
+  const kuisId = normKuisId(args?.kuis);
+  const k = kuisId ? await ambilKuis(kuisId) : null;
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const log = await q(db().from("log_jawaban").select("*").eq("kuis_id", k.id).eq("nim", nim).maybeSingle());
+  if (!log) gagal("Belum ada jawaban terkirim untuk NIM ini.");
+  if (normNama(log.nama) !== normNama(args?.nama)) {
+    gagal(`NIM ${nim} sudah mengerjakan kuis ini. Untuk melihat nilai, tulis nama persis sama seperti saat mengerjakan.`);
+  }
+  return hasilUntukMahasiswa(log, k, true);
+}
+
 // =====================================================================
 //  DOSEN
 // =====================================================================
-async function cekPin(pin: any) {
-  const c = await ambilConfig(["pin_hash", "pin_gagal", "pin_kunci"]);
+function ipKlien(req: Request): string {
+  const h = req.headers;
+  return (h.get("x-forwarded-for")?.split(",")[0] || h.get("cf-connecting-ip") || h.get("x-real-ip") || "tanpa-ip").trim();
+}
+
+/**
+ * Periksa PIN. Hitungan salah dicatat PER ALAMAT IP (bukan untuk semua orang),
+ * sehingga mahasiswa yang iseng menebak PIN hanya mengunci jaringannya sendiri.
+ * Perangkat yang pernah login dengan benar membawa tanda "perangkat tepercaya"
+ * dan tidak terkena kunci (tetap terkena jeda bila PIN salah).
+ * Mengembalikan hash PIN (dipakai untuk menandatangani token).
+ */
+async function cekPin(pin: any, ip: string, perangkat: any): Promise<string> {
+  const kunciIp = "pin_gagal:" + (await sha256hex("ip:" + ip)).slice(0, 20);
+  const c = await ambilConfig(["pin_hash", kunciIp]);
   if (!c.pin_hash) {
     gagal("PIN dosen belum diatur. Jalankan perintah GANTI PIN di SQL Editor Supabase (lihat README).");
   }
-  const kunciSampai = ms(c.pin_kunci);
-  if (kunciSampai > Date.now()) {
+  const pinHash = c.pin_hash.trim().toLowerCase();
+  let catatan: { n: number; sampai: string | null } = { n: 0, sampai: null };
+  try { catatan = { ...catatan, ...JSON.parse(c[kunciIp] ?? "{}") }; } catch { /* abaikan */ }
+  const tepercaya = await tokenSah(perangkat, "prkt", pinHash);
+  const kunciSampai = ms(catatan.sampai);
+  if (!tepercaya && kunciSampai > Date.now()) {
     const menit = Math.max(1, Math.ceil((kunciSampai - Date.now()) / 60_000));
-    gagal(`Login dikunci karena terlalu banyak PIN salah. Coba lagi dalam ${menit} menit.`);
+    gagal(`Login dari jaringan ini dikunci karena terlalu banyak PIN salah. Coba lagi dalam ${menit} menit, atau gunakan perangkat yang biasa Anda pakai login.`);
   }
   const h = await sha256hex("stain:" + String(pin ?? "").trim().toUpperCase());
-  if (!samaAman(h, c.pin_hash.trim().toLowerCase())) {
+  if (!samaAman(h, pinHash)) {
     await jeda(JEDA_PIN_SALAH_MS);
-    const n = (parseInt(c.pin_gagal ?? "0", 10) || 0) + 1;
-    if (n >= BATAS_GAGAL_PIN) {
-      await aturConfig("pin_kunci", iso(new Date(Date.now() + LAMA_KUNCI_MENIT * 60_000)));
-      await aturConfig("pin_gagal", "0");
-      gagal(`PIN salah ${BATAS_GAGAL_PIN} kali. Login dikunci selama ${LAMA_KUNCI_MENIT} menit.`);
+    const n = (kunciSampai && kunciSampai <= Date.now() ? 0 : catatan.n || 0) + 1;
+    if (n >= BATAS_GAGAL_PIN && !tepercaya) {
+      await aturConfig(kunciIp, JSON.stringify({ n: 0, sampai: iso(new Date(Date.now() + LAMA_KUNCI_MENIT * 60_000)) }));
+      gagal(`PIN salah ${BATAS_GAGAL_PIN} kali. Login dari jaringan ini dikunci selama ${LAMA_KUNCI_MENIT} menit.`);
     }
-    await aturConfig("pin_gagal", String(n));
-    gagal(`PIN salah. Sisa percobaan: ${BATAS_GAGAL_PIN - n}.`);
+    await aturConfig(kunciIp, JSON.stringify({ n: Math.min(n, BATAS_GAGAL_PIN - 1), sampai: null }));
+    gagal(`PIN salah. Sisa percobaan: ${Math.max(1, BATAS_GAGAL_PIN - n)}.`);
   }
-  if ((c.pin_gagal && c.pin_gagal !== "0") || c.pin_kunci) await hapusConfig(["pin_gagal", "pin_kunci"]);
+  if (c[kunciIp] !== undefined) await hapusConfig([kunciIp]);
+  return pinHash;
+}
+
+/** Login dosen: tukar PIN dengan token sesi (12 jam) + tanda perangkat tepercaya. */
+async function masuk(args: any, ip: string) {
+  const pinHash = await cekPin(args?.pin, ip, args?.perangkat);
+  return {
+    token: await buatToken("sesi", pinHash, LAMA_SESI_DOSEN_MS),
+    perangkat: (await tokenSah(args?.perangkat, "prkt", pinHash))
+      ? String(args.perangkat)
+      : await buatToken("prkt", pinHash, LAMA_PERANGKAT_MS),
+    data: await aksiData(),
+  };
 }
 
 function waktuOpsional(v: any, label: string): string | null {
@@ -531,10 +623,10 @@ async function adaPeserta(kuisId: string): Promise<number> {
 async function nilaiUlang(kuisId: string): Promise<number> {
   const soal = await ambilSoal(kuisId);
   const logs = await ambilSemua(() =>
-    db().from("log_jawaban").select("id,jawaban").eq("kuis_id", kuisId).order("id")
+    db().from("log_jawaban").select("*").eq("kuis_id", kuisId).order("id")
   );
   for (const l of logs) {
-    const n = nilai(soal, l.jawaban ?? {});
+    const n = nilai(soal, l.jawaban ?? {}, l.koreksi ?? null);
     await q(db().from("log_jawaban").update(n).eq("id", l.id));
   }
   return logs.length;
@@ -556,6 +648,7 @@ async function simpanKuis(d: any) {
     tutup,
     aktif: d?.aktif === true,
     acak_soal: d?.acak_soal === true,
+    tampil_nilai: TAMPIL_NILAI.includes(d?.tampil_nilai) ? d.tampil_nilai : "segera",
     diubah: iso(sekarang()),
   };
   const soal = validasiSoal(d?.soal);
@@ -724,13 +817,14 @@ async function aksiAnalisis(d: any) {
   if (!k) gagal("Kuis tidak ditemukan.");
   const soal = await ambilSoal(id);
   const logs = await ambilSemua(() =>
-    db().from("log_jawaban").select("id,skor,jawaban,detail").eq("kuis_id", id).order("id")
+    db().from("log_jawaban").select("*").eq("kuis_id", id).order("id")
   );
   const n = logs.length;
   const urut = logs.slice().sort((a, b) => Number(b.skor) - Number(a.skor));
   const g = n >= 2 ? Math.max(1, Math.round(n * 0.27)) : 0;
   const atas = urut.slice(0, g), bawah = urut.slice(n - g);
-  const benarDi = (kel: any[], s: any) => kel.filter((l) => jawabanBenar(s, (l.jawaban ?? {})[String(s.id)] ?? null)).length;
+  const benarLog = (s: any, l: any) => benarDenganKoreksi(s, l.jawaban ?? {}, l.koreksi ?? null);
+  const benarDi = (kel: any[], s: any) => kel.filter((l) => benarLog(s, l)).length;
 
   const hasil = soal.map((s, i) => {
     const sid = String(s.id);
@@ -751,7 +845,7 @@ async function aksiAnalisis(d: any) {
         kosong++;
         continue;
       }
-      if (jawabanBenar(s, v)) benar++;
+      if (benarLog(s, l)) benar++;
       if (s.jenis === "PG" && sebaran[v]) sebaran[v].jumlah++;
       else if (s.jenis === "PGK" && Array.isArray(v)) v.forEach((j: number) => sebaran[j] && sebaran[j].jumlah++);
       else if (s.jenis === "BS") sebaran[v ? 0 : 1].jumlah++;
@@ -837,6 +931,86 @@ async function aksiRekap() {
   };
 }
 
+/** Rincian jawaban satu mahasiswa (untuk dosen, termasuk kunci). */
+async function aksiJawaban(d: any) {
+  const id = normKuisId(d?.id);
+  const nim = normNim(d?.nim);
+  const k = await ambilKuis(id);
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const log = await q(db().from("log_jawaban").select("*").eq("kuis_id", id).eq("nim", nim).maybeSingle());
+  if (!log) gagal("Jawaban mahasiswa ini tidak ditemukan (mungkin sudah di-reset).");
+  const soal = await ambilSoal(id);
+  const jw = log.jawaban ?? {}, kx = log.koreksi ?? {};
+  return {
+    kuis: { id: k.id, judul: k.judul },
+    mahasiswa: {
+      nama: log.nama, nim: log.nim, skor: Number(log.skor), poin: Number(log.poin), poin_maks: Number(log.poin_maks),
+      benar: log.benar, jumlah: log.jumlah, waktu_kirim: log.waktu_kirim, durasi_detik: log.durasi_detik, otomatis: log.otomatis,
+    },
+    bisa_koreksi: "koreksi" in log,
+    soal: soal.map((s, i) => {
+      const sid = String(s.id);
+      const v = jw[sid] ?? null;
+      return {
+        id: s.id, no: i + 1, jenis: s.jenis, teks: s.teks, opsi: s.opsi ?? [], kunci: s.kunci, bobot: Number(s.bobot),
+        jawaban: v,
+        otomatis_benar: jawabanBenar(s, v),
+        koreksi: typeof kx[sid] === "boolean" ? kx[sid] : null,
+        benar: benarDenganKoreksi(s, jw, kx),
+      };
+    }),
+  };
+}
+
+/** Koreksi manual satu soal untuk satu mahasiswa: true / false / null (kembali otomatis). */
+async function aksiKoreksi(d: any) {
+  const id = normKuisId(d?.id);
+  const nim = normNim(d?.nim);
+  const sid = String(d?.soal_id ?? "");
+  const log = await q(db().from("log_jawaban").select("*").eq("kuis_id", id).eq("nim", nim).maybeSingle());
+  if (!log) gagal("Jawaban mahasiswa ini tidak ditemukan (mungkin sudah di-reset).");
+  if (!("koreksi" in log)) gagal(PESAN_MIGRASI);
+  const soal = await ambilSoal(id);
+  if (!soal.some((s) => String(s.id) === sid)) gagal("Soal tidak ditemukan.");
+  const koreksi = { ...(log.koreksi ?? {}) };
+  if (d?.nilai === true || d?.nilai === false) koreksi[sid] = d.nilai;
+  else delete koreksi[sid];
+  const n = nilai(soal, log.jawaban ?? {}, koreksi);
+  await q(db().from("log_jawaban").update({ ...n, koreksi }).eq("id", log.id));
+  return await aksiJawaban({ id, nim });
+}
+
+/** Tambahkan satu jawaban ke kunci soal isian, lalu nilai ulang semua mahasiswa. */
+async function aksiTambahKunci(d: any) {
+  const sid = Number(d?.soal_id);
+  const tambah = teks(d?.teks, 300).replace(/;/g, ",");
+  if (!tambah) gagal("Jawaban yang ditambahkan masih kosong.");
+  const s = await q(db().from("soal").select("*").eq("id", sid).maybeSingle());
+  if (!s) gagal("Soal tidak ditemukan.");
+  if (s.jenis !== "IS") gagal("Hanya soal isian singkat yang dapat ditambah kuncinya.");
+  const lama = String(s.kunci ?? "").split(";").map((x) => x.trim()).filter(Boolean);
+  if (!lama.map(normIsian).includes(normIsian(tambah))) lama.push(tambah);
+  await q(db().from("soal").update({ kunci: lama.join(";").slice(0, 2000) }).eq("id", s.id));
+  return { kunci: lama.join(";"), dinilai_ulang: await nilaiUlang(s.kuis_id) };
+}
+
+/** Cadangan lengkap (kuis, soal, nilai) untuk diunduh dosen. Sesi/token tidak ikut. */
+async function aksiCadangan() {
+  return {
+    aplikasi: "kuis-online-stain",
+    versi: 1,
+    dibuat: iso(sekarang()),
+    nama_dosen: await namaDosen(),
+    kuis: await ambilSemua(() => db().from("kuis").select("*").order("dibuat").order("id")),
+    soal: await ambilSemua(() => db().from("soal").select("*").order("kuis_id").order("no").order("id")),
+    nilai: await ambilSemua(() =>
+      db().from("log_jawaban")
+        .select("kuis_id,nim,nama,jawaban,poin,poin_maks,skor,benar,jumlah,mulai,waktu_kirim,durasi_detik,otomatis")
+        .order("id")
+    ),
+  };
+}
+
 async function aksiPengaturan(d: any) {
   if (d && d.nama_dosen !== undefined) {
     const nm = teks(d.nama_dosen, 150);
@@ -846,13 +1020,27 @@ async function aksiPengaturan(d: any) {
   if (d && d.pin_baru !== undefined) {
     const p = String(d.pin_baru ?? "").trim();
     if (!/^[A-Za-z0-9]{4,32}$/.test(p)) gagal("PIN baru harus 4–32 karakter berupa huruf atau angka.");
-    await aturConfig("pin_hash", await sha256hex("stain:" + p.toUpperCase()));
+    const pinHash = await sha256hex("stain:" + p.toUpperCase());
+    await aturConfig("pin_hash", pinHash);
+    // Token lama otomatis batal; perangkat ini langsung mendapat token baru.
+    return {
+      nama_dosen: await namaDosen(),
+      token: await buatToken("sesi", pinHash, LAMA_SESI_DOSEN_MS),
+      perangkat: await buatToken("prkt", pinHash, LAMA_PERANGKAT_MS),
+    };
   }
   return { nama_dosen: await namaDosen() };
 }
 
-async function dosen(args: any) {
-  await cekPin(args?.pin);
+async function dosen(args: any, ip: string) {
+  if (args?.token) {
+    const c = await ambilConfig(["pin_hash"]);
+    if (!(await tokenSah(args.token, "sesi", (c.pin_hash ?? "").trim().toLowerCase()))) {
+      gagal("Sesi login sudah berakhir. Silakan masuk lagi dengan PIN.");
+    }
+  } else {
+    await cekPin(args?.pin, ip, args?.perangkat);
+  }
   const d = args?.data ?? {};
   switch (args?.aksi) {
     case "data": return await aksiData();
@@ -866,6 +1054,10 @@ async function dosen(args: any) {
     case "reset": return await aksiReset(d);
     case "rekap": return await aksiRekap();
     case "pengaturan": return await aksiPengaturan(d);
+    case "jawaban": return await aksiJawaban(d);
+    case "koreksi": return await aksiKoreksi(d);
+    case "tambahKunci": return await aksiTambahKunci(d);
+    case "cadangan": return await aksiCadangan();
   }
   gagal("Aksi tidak dikenal.");
 }
@@ -896,13 +1088,19 @@ async function tangani(req: Request): Promise<Response> {
       case "info": hasil = await info(args); break;
       case "mulai": hasil = await mulai(args); break;
       case "kirim": hasil = await kirim(args); break;
-      case "dosen": hasil = await dosen(args); break;
+      case "nilaiSaya": hasil = await nilaiSaya(args); break;
+      case "masuk": hasil = await masuk(args, ipKlien(req)); break;
+      case "dosen": hasil = await dosen(args, ipKlien(req)); break;
       default: gagal("Fungsi tidak dikenal.");
     }
     return json({ ok: hasil });
   } catch (e) {
     if (e instanceof Galat) return json({ err: e.message });
     console.error("Kesalahan server:", e);
+    const pesanE = String((e as any)?.message ?? "");
+    if (["PGRST204", "42703"].includes((e as any)?.code) || /column .* does not exist|Could not find the '.*' column/i.test(pesanE)) {
+      return json({ err: PESAN_MIGRASI });
+    }
     const kode = String((e as any)?.code ?? (e as any)?.name ?? "").replace(/[^\w-]/g, "").slice(0, 20);
     return json({ err: `Terjadi kesalahan pada server${kode ? ` (kode ${kode})` : ""}. Silakan coba lagi.` });
   }

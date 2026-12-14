@@ -9,7 +9,10 @@ mahasiswa.html                  ← halaman mahasiswa
 dosen.html                      ← panel dosen (tidak diindeks mesin pencari)
 config.js                       ← ISI: SUPABASE_URL dan SUPABASE_ANON_KEY
 gambar/                         ← logo.png, gedung-stain.jpg, tempat-belajar.jpg, kampus-hijau.jpg
-supabase/skema.sql              ← pembuatan tabel + perintah ganti PIN
+supabase/skema.sql              ← pembuatan tabel + perintah ganti PIN (instalasi baru)
+supabase/migrasi-02.sql         ← pembaruan database lama (tampil nilai + koreksi manual)
+font/                           ← huruf Plus Jakarta Sans (disimpan sendiri, tanpa Google Fonts)
+.github/workflows/              ← pengingat otomatis agar project Supabase tidak tertidur
 supabase/functions/api/index.ts ← kode server (Edge Function "api")
 alat/ekstrak-gambar.html        ← alat bantu mengambil logo/foto asli dari Gambar.txt
 pengujian/                      ← uji otomatis (tidak wajib diunggah)
@@ -104,7 +107,36 @@ bila belum berubah, tunggu sebentar karena cache browser).
 
 **Memperbarui server:** Supabase → **Edge Functions → api → Code** → tempel kode baru → **Deploy**.
 
-**Mengganti logo/foto:** file di folder `gambar/` saat ini adalah **gambar pengganti**. Buka
+### Pembaruan versi 2 (WAJIB bila database dibuat sebelum versi ini)
+Lakukan **berurutan**:
+1. Supabase → **SQL Editor** → **New query** → tempel seluruh isi `supabase/migrasi-02.sql` → **Run**.
+   Aman dijalankan berkali-kali. (Instalasi baru tidak perlu: sudah termasuk di `skema.sql`.)
+2. Supabase → **Edge Functions → api → Code** → hapus semua → tempel isi terbaru
+   `supabase/functions/api/index.ts` → **Deploy**.
+3. Buka panel dosen dan login ulang dengan PIN (login lama otomatis berakhir).
+
+Bila langkah 1 terlewat, panel dosen menampilkan pesan *"Database perlu diperbarui…"* saat
+menyimpan kuis atau mengoreksi jawaban; halaman mahasiswa tetap berjalan.
+
+### Supabase gratis bisa "tertidur"
+Project Supabase gratis **dijeda otomatis bila sekitar 7 hari tidak dipakai** (misalnya libur
+semester). Tanda-tandanya: halaman tidak bisa terhubung ke server.
+- **Menyalakan kembali:** buka dashboard Supabase → pilih project → tekan **Restore / Resume
+  project** → tunggu beberapa menit. Data tidak hilang.
+- **Pencegahan otomatis:** repo ini berisi `.github/workflows/jaga-supabase.yml` yang memanggil
+  server setiap 3 hari. Pastikan tab **Actions** di repo GitHub aktif (bila diminta, tekan
+  **I understand my workflows, go ahead and enable them**). Catatan: GitHub menghentikan jadwal
+  ini bila repo tidak ada perubahan selama 60 hari; tekan **Enable workflow** di tab Actions
+  untuk menyalakannya lagi.
+
+### Cadangan data
+Panel dosen → **Pengaturan → Unduh cadangan (JSON)** menyimpan semua kuis, soal, dan nilai dalam
+satu file. Simpan berkala di laptop / Google Drive. **Impor kuis dari cadangan** menambahkan kuis
+(dan soalnya) sebagai kuis baru yang masih tertutup — cocok untuk memakai ulang soal di semester
+berikutnya. Nilai di file cadangan disimpan sebagai arsip dan tidak diimpor.
+
+**Mengganti logo/foto:** cukup unggah file baru ke folder `gambar/` dengan nama yang sama. Bila
+gambar asli hanya ada di file lama `Gambar.txt`, buka
 `alat/ekstrak-gambar.html` (di situs Anda: `…/alat/ekstrak-gambar.html`), pilih file lama
 `Gambar.txt`, beri nama tiap gambar, unduh, lalu unggah ke folder `gambar/` di GitHub dengan
 nama yang sama (`logo.png`, `gedung-stain.jpg`, `tempat-belajar.jpg`, `kampus-hijau.jpg`).
@@ -117,19 +149,26 @@ nama yang sama (`logo.png`, `gedung-stain.jpg`, `tempat-belajar.jpg`, `kampus-hi
 timer di server (toleransi kirim 90 detik), jawaban tersimpan otomatis di perangkat dan terkirim
 otomatis saat waktu habis, sesi dapat dilanjutkan setelah halaman tertutup (nama/NIM sama),
 pilihan PG/PGK diacak, skor dengan cincin animasi, latar foto kampus samar saat mengerjakan.
+Sebelum mengirim, nomor soal yang belum dijawab ditampilkan dan bisa diketuk. Teks Arab otomatis
+ditampilkan kanan-ke-kiri dengan huruf Arab yang jelas. Mahasiswa yang sudah mengirim dapat
+membuka tautan lagi (nama + NIM sama) untuk melihat hasilnya sesuai pengaturan tampil nilai.
 Satu NIM hanya sekali per kuis (dijaga constraint unik di database).
 
 **Jenis soal:** PG (pilihan ganda), PGK (kunci ganda, nilai penuh bila semua tepat), BS
 (benar/salah), IS (isian singkat; jawaban diterima dipisah `;`, tidak peka huruf besar/kecil
 dan titik akhir). Bobot per soal.
 
-**Dosen:** login PIN (tampil/sembunyi; jeda 1,5 detik bila salah, terkunci 15 menit setelah 10 kali
-salah), Beranda, Pantau (auto-refresh 15 detik), Kuis (editor visual, tempel format Aiken, pratinjau,
+**Dosen:** login PIN (tampil/sembunyi; jeda 1,5 detik bila salah; 10 kali salah dari satu jaringan
+mengunci jaringan itu 15 menit, sedangkan perangkat yang pernah login tidak ikut terkunci; setelah
+login dipakai token sesi 12 jam sehingga PIN tidak disimpan di browser), Beranda, Pantau (auto-refresh 15 detik), Kuis (editor visual, tempel format Aiken, pratinjau,
 draf otomatis, salin, buka/tutup, jadwal buka/tutup, hapus, Bagikan: tautan + WhatsApp + unduh file
 HTML undangan), Hasil (per kuis, cari/urutkan, reset mahasiswa, CSV), analisis butir soal (tingkat
 kesukaran, daya beda, sebaran jawaban), Rekap (pilih kuis, bobot per kuis, opsi "tidak ikut dihitung
 nol", poin per kuis, nilai akhir, CSV aman dari formula injection, lembar nilai siap cetak),
-Pengaturan (nama dosen, ganti PIN). Jika kuis sudah ada pesertanya, teks/kunci/bobot boleh
+pengaturan tampil nilai per kuis (langsung / setelah kuis ditutup / tidak ditampilkan), rincian
+jawaban tiap mahasiswa beserta kunci, koreksi manual per soal ("anggap benar/salah") dan "terima
+jawaban isian ini untuk semua" (kunci ditambah, semua dinilai ulang), Pengaturan (nama dosen,
+ganti PIN, cadangan & impor). Jika kuis sudah ada pesertanya, teks/kunci/bobot boleh
 diperbaiki dan nilai dihitung ulang otomatis; jumlah, urutan, dan jenis soal dikunci.
 
 ### Format Aiken (tempel banyak soal)
@@ -159,20 +198,23 @@ ANSWER: Mustalah Hadis; Musthalah al-Hadits
 ## Catatan teknis
 
 - API: `POST {SUPABASE_URL}/functions/v1/api` dengan body `{fn, args}`; respons `{ok: …}` atau
-  `{err: "pesan"}` (HTTP 200). Fungsi: `info`, `mulai`, `kirim`, `dosen(pin, aksi, data)`.
-  Aksi dosen: `data, simpanKuis, soal, status, hapusKuis, hasil, analisis, pantau, reset, rekap, pengaturan`.
-- PIN disimpan sebagai `sha256('stain:' + PIN huruf besar)` di tabel `config`.
+  `{err: "pesan"}` (HTTP 200). Fungsi: `info`, `mulai`, `kirim`, `nilaiSaya`, `masuk(pin, perangkat)`,
+  `dosen(token | pin, aksi, data)`. Aksi dosen: `data, simpanKuis, soal, status, hapusKuis, hasil,
+  analisis, pantau, reset, rekap, pengaturan, jawaban, koreksi, tambahKunci, cadangan`.
+- PIN disimpan sebagai `sha256('stain:' + PIN huruf besar)` di tabel `config`. Token sesi dan
+  tanda perangkat ditandatangani HMAC dengan kunci turunan hash PIN (tanpa tabel tambahan), jadi
+  **mengganti PIN otomatis mengakhiri semua login** di perangkat lain.
 - Semua query daftar memakai paginasi 1000 baris (batas bawaan Supabase).
 - Waktu buka/tutup disimpan `timestamptz`; browser mengirim ISO lengkap dengan zona waktu.
-- Penguncian PIN berlaku untuk satu akun dosen: orang lain yang menebak PIN 10 kali juga dapat
-  mengunci login 15 menit. Buka kunci kapan saja dengan perintah PIN di SQL Editor.
+- Penguncian PIN dicatat per alamat IP (`config` kunci `pin_gagal:…`). Buka semua kunci kapan saja
+  dengan perintah PIN di SQL Editor. Gunakan PIN minimal 6 karakter campuran huruf dan angka.
 
 ### Pengujian otomatis (opsional, butuh komputer dengan Node.js 20+)
 ```bash
 cd pengujian && npm install && npx playwright install chromium
 node server.mjs &          # server uji + database tiruan di http://localhost:8787
-node uji-api.mjs           # 36 uji API (paginasi, race condition, kunci PIN, kebocoran kunci)
-node uji-e2e.mjs           # 65 uji Playwright: dosen + mahasiswa laptop & HP
+node uji-api.mjs           # 45 uji API (paginasi, race condition, token & kunci PIN, koreksi, tampil nilai)
+node uji-e2e.mjs           # 73 uji Playwright: dosen + mahasiswa laptop & HP
 ```
 Uji terhadap Supabase asli: `BASE_SUPABASE=https://xxx.supabase.co ANON=eyJ... PIN=... node uji-supabase.mjs`
 (membuat kuis uji lalu menghapusnya kembali).
