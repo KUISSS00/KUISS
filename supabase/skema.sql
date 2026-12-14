@@ -97,6 +97,12 @@ alter table public.config      enable row level security;
 revoke all on public.kuis, public.soal, public.sesi, public.log_jawaban, public.config
   from anon, authenticated;
 
+-- Hak akses untuk Edge Function (service_role). Diperlukan pada project
+-- baru yang tidak otomatis memberi hak akses pada tabel baru.
+grant usage on schema public to service_role;
+grant all on public.kuis, public.soal, public.sesi, public.log_jawaban, public.config to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 
 -- =====================================================================
 --  GANTI / BUAT PIN DOSEN

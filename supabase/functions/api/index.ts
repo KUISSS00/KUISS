@@ -28,12 +28,22 @@ function gagal(pesan: string): never {
   throw new Galat(pesan);
 }
 
+/** Kunci server: utamakan secret key baru (sb_secret_…), jika tidak ada pakai service_role lama. */
+function kunciServer(): string {
+  try {
+    const o = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const k = o?.default ?? Object.values(o ?? {})[0];
+    if (typeof k === "string" && k) return k;
+  } catch { /* abaikan */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+
 let _db: any = null;
 function db(): any {
   if (!_db) {
     _db = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      kunciServer(),
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
   }
@@ -893,7 +903,8 @@ async function tangani(req: Request): Promise<Response> {
   } catch (e) {
     if (e instanceof Galat) return json({ err: e.message });
     console.error("Kesalahan server:", e);
-    return json({ err: "Terjadi kesalahan pada server. Silakan coba lagi." });
+    const kode = String((e as any)?.code ?? (e as any)?.name ?? "").replace(/[^\w-]/g, "").slice(0, 20);
+    return json({ err: `Terjadi kesalahan pada server${kode ? ` (kode ${kode})` : ""}. Silakan coba lagi.` });
   }
 }
 
