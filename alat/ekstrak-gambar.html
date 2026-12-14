@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Ekstrak Gambar dari Gambar.txt</title>
+<style>
+body{margin:0;font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:#f4f7f6;color:#0f172a;padding:16px}
+.k{max-width:860px;margin:0 auto;background:#fff;border-radius:14px;padding:18px;box-shadow:0 8px 24px -14px rgba(6,78,59,.35);border-top:4px solid #fbbf24}
+h1{color:#064e3b;font-size:20px;margin:0 0 6px}
+p,li{color:#334155;font-size:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+.it{border:1px solid #e2e8f0;border-radius:12px;padding:10px}
+.it img{width:100%;height:140px;object-fit:contain;background:#f1f5f9;border-radius:8px}
+select,button{font:inherit;width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1.5px solid #a7f3d0;background:#fff}
+button{background:#047857;color:#fff;border:0;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="k">
+  <h1>Ekstrak gambar dari Gambar.txt</h1>
+  <p>Alat bantu untuk mengganti gambar pengganti di folder <b>gambar/</b> dengan logo dan foto asli dari file lama <b>Gambar.txt</b> (berisi gambar base64). Semua proses berjalan di perangkat Anda; tidak ada yang diunggah.</p>
+  <ol>
+    <li>Pilih file Gambar.txt.</li>
+    <li>Untuk setiap gambar, pilih namanya lalu tekan <b>Unduh</b>.</li>
+    <li>Unggah file hasil unduhan ke folder <b>gambar/</b> di repo GitHub (timpa file lama dengan nama yang sama).</li>
+  </ol>
+  <input type="file" id="f" accept=".txt,.html,.js,text/plain">
+  <div class="g" id="g"></div>
+</div>
+<script>
+const NAMA = [["logo.png","Logo (logo.png)"],["gedung-stain.jpg","Gedung terintegrasi besar (gedung-stain.jpg)"],["tempat-belajar.jpg","Gedung kecil coklat/putih — Tempat Belajar (tempat-belajar.jpg)"],["kampus-hijau.jpg","Foto udara — Lingkungan Kampus Hijau (kampus-hijau.jpg)"]];
+document.getElementById("f").onchange = async (e) => {
+  const teks = await e.target.files[0].text();
+  const ditemukan = [...new Set(teks.match(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=\s\\]+/g) || [])].map((s) => s.replace(/[\s\\]/g, ""));
+  const g = document.getElementById("g");
+  if (!ditemukan.length) { g.innerHTML = "<p>Tidak ditemukan gambar base64 (data:image/...) di file ini.</p>"; return; }
+  g.innerHTML = "";
+  ditemukan.forEach((src, i) => {
+    const d = document.createElement("div"); d.className = "it";
+    d.innerHTML = `<img alt="Gambar ${i + 1}"><select>${NAMA.map(([v, t], j) => `<option value="${v}" ${j === Math.min(i, 3) ? "selected" : ""}>${t}</option>`).join("")}<option value="gambar-${i + 1}">Lainnya</option></select><button>Unduh</button>`;
+    d.querySelector("img").src = src;
+    d.querySelector("button").onclick = async () => {
+      const nama = d.querySelector("select").value;
+      const img = d.querySelector("img");
+      // konversi ke format sesuai nama file (png untuk logo, jpg untuk foto)
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext("2d");
+      const png = nama.endsWith(".png") || nama.startsWith("gambar-");
+      if (!png) { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); }
+      x.drawImage(img, 0, 0);
+      c.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = png && !nama.endsWith(".png") ? nama + ".png" : nama; a.click(); }, png ? "image/png" : "image/jpeg", 0.82);
+    };
+    g.appendChild(d);
+  });
+};
+</script>
+</body>
+</html>

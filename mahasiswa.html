@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#064e3b">
+<meta name="description" content="Kuis online mahasiswa STAIN Teungku Dirundeng Meulaboh">
+<title>Kuis Online — STAIN Teungku Dirundeng Meulaboh</title>
+<link rel="icon" href="gambar/logo.png">
+<link rel="preload" as="image" href="gambar/gedung-stain.jpg">
+<style>
+:root{
+  --z9:#064e3b;--z8:#065f46;--z7:#047857;--z5:#10b981;--z1:#d1fae5;--z0:#ecfdf5;
+  --emas:#fbbf24;--emas7:#b45309;--merah:#dc2626;--teks:#0f172a;--abu:#64748b;--garis:#e2e8f0;
+  --r:18px;--bayang:0 10px 30px -12px rgba(6,78,59,.28),0 2px 6px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--teks);
+  background:linear-gradient(180deg,#f0fdf4 0%,#f8fafc 60%);min-height:100vh;overflow-x:hidden;line-height:1.5}
+button,input,textarea,select{font:inherit;color:inherit}
+img{max-width:100%;display:block}
+[hidden]{display:none!important}
+
+/* ---------- kepala ringkas & formal ---------- */
+.kepala{position:relative;z-index:5;height:80px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-left));
+  background:linear-gradient(120deg,var(--z9),var(--z7));color:#fff;border-bottom:3px solid var(--emas);box-shadow:0 4px 14px rgba(6,78,59,.25)}
+.kepala img{width:48px;height:48px;border-radius:50%;background:#fff;padding:2px;flex:none;object-fit:contain}
+.kepala .jdl{min-width:0;flex:1}
+.kepala .jdl b{display:block;font-size:16px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kepala .jdl span{display:block;font-size:12.5px;color:#d1fae5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kepala .jdl span i{color:var(--emas);font-style:normal}
+.wadah{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+
+/* ---------- komponen ---------- */
+.kartu{background:#fff;border-radius:var(--r);box-shadow:var(--bayang);padding:20px;border:1px solid rgba(16,185,129,.12)}
+.kartu h2{margin:0 0 12px;font-size:19px;color:var(--z9)}
+.label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px;color:#1e293b}
+.input{width:100%;padding:12px 14px;border:1.5px solid var(--garis);border-radius:12px;background:#fff;font-size:16px;transition:border-color .15s,box-shadow .15s}
+.input:focus{outline:none;border-color:var(--z5);box-shadow:0 0 0 4px rgba(16,185,129,.15)}
+.tombol{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,var(--z7),var(--z5));color:#fff;box-shadow:0 6px 16px -6px rgba(4,120,87,.6);transition:transform .12s,filter .12s;touch-action:manipulation}
+.tombol:hover{filter:brightness(1.06)}.tombol:active{transform:scale(.97)}
+.tombol:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.tombol.emas{background:linear-gradient(135deg,#f59e0b,var(--emas));color:#422006;box-shadow:0 6px 16px -6px rgba(217,119,6,.6)}
+.tombol.garis{background:#fff;color:var(--z7);border:1.5px solid var(--z5);box-shadow:none}
+.tombol.lebar{width:100%}
+.lencana{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--z0);color:var(--z7)}
+.lencana.emas{background:#fef3c7;color:var(--emas7)}
+.lencana.abu{background:#f1f5f9;color:#475569}
+.muncul{animation:muncul .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes muncul{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---------- beranda ---------- */
+.pahlawan{position:relative;border-radius:22px;overflow:hidden;min-height:230px;display:flex;align-items:flex-end;box-shadow:var(--bayang);
+  background:var(--z9) url(gambar/gedung-stain.jpg) center/cover no-repeat}
+.pahlawan::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,78,59,.05) 20%,rgba(6,78,59,.88) 100%)}
+.pahlawan .isi{position:relative;z-index:1;padding:22px;color:#fff}
+.pahlawan .isi small{display:inline-block;background:var(--emas);color:#422006;font-weight:700;border-radius:999px;padding:3px 10px;font-size:12px;letter-spacing:.3px}
+.pahlawan h1{margin:8px 0 4px;font-size:clamp(22px,4.6vw,32px);line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.3)}
+.pahlawan p{margin:0;color:#d1fae5;font-size:14.5px}
+.grid2{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:780px){.grid2{grid-template-columns:5fr 7fr}.pahlawan{min-height:300px}}
+.daftar-kuis{display:grid;gap:12px}
+.kuis-item{position:relative;border-radius:16px;padding:16px 16px 16px 20px;background:#fff;border:1px solid var(--garis);overflow:hidden;transition:transform .15s,box-shadow .15s}
+.kuis-item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--aksen,linear-gradient(var(--z5),var(--z7)))}
+.kuis-item:hover{transform:translateY(-2px);box-shadow:var(--bayang)}
+.kuis-item h3{margin:0 0 4px;font-size:16.5px;color:var(--z9);overflow-wrap:anywhere}
+.kuis-item p{margin:0 0 10px;color:var(--abu);font-size:13.5px;overflow-wrap:anywhere}
+.kuis-item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.kosong{text-align:center;color:var(--abu);padding:26px 10px}
+.kosong .ikon{font-size:38px}
+.galeri{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:780px){.galeri{grid-template-columns:1fr 1fr}.galeri .lebar{grid-column:1/-1}}
+.foto{position:relative;border-radius:20px;overflow:hidden;box-shadow:var(--bayang);background:var(--z8);aspect-ratio:4/3}
+.foto.lebar{aspect-ratio:16/6}
+@media(max-width:779px){.foto.lebar{aspect-ratio:16/9}}
+.foto img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.foto:hover img{transform:scale(1.04)}
+.foto figcaption{position:absolute;left:12px;bottom:12px;right:12px;color:#fff;font-weight:700;font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.foto figcaption span{display:inline-block;background:rgba(6,78,59,.82);border-left:4px solid var(--emas);padding:6px 12px;border-radius:10px}
+.petunjuk{margin:0;padding-left:20px;color:#334155;font-size:14.5px}
+.petunjuk li{margin:6px 0}
+.pita{display:flex;gap:10px;align-items:center;background:#fef3c7;border:1px solid #fde68a;color:#78350f;border-radius:14px;padding:12px 14px;margin-bottom:16px;font-size:14px;flex-wrap:wrap}
+.pita b{flex:1;min-width:180px}
+
+/* ---------- pengerjaan ---------- */
+.latar-foto{position:fixed;inset:0;z-index:-1;background:#f8fafc url(gambar/gedung-stain.jpg) center/cover no-repeat;opacity:.2;pointer-events:none}
+.batang{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.97);border-bottom:1px solid var(--garis);box-shadow:0 6px 16px -10px rgba(15,23,42,.25)}
+.batang .dlm{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+.batang .ttl{flex:1;min-width:0}
+.batang .ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--z9);font-size:15px}
+.batang .ttl small{color:var(--abu);font-size:12px}
+.waktu{flex:none;font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;padding:7px 12px;border-radius:12px;background:var(--z0);color:var(--z7);border:1.5px solid var(--z1);min-width:92px;text-align:center}
+.waktu.awas{background:#fef3c7;color:var(--emas7);border-color:#fde68a}
+.waktu.kritis{background:#fee2e2;color:var(--merah);border-color:#fecaca;animation:denyut 1s infinite}
+@keyframes denyut{50%{transform:scale(1.06)}}
+.progres{height:5px;background:#e2e8f0}
+.progres i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--z5),var(--emas));transition:width .3s}
+.status-simpan{font-size:12px;color:var(--z7)}
+.soal{background:#fff;border-radius:var(--r);box-shadow:var(--bayang);padding:18px;margin-top:16px;border:1px solid rgba(16,185,129,.12);scroll-margin-top:90px}
+.soal .kp{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.soal .no{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--z7),var(--z5));flex:none}
+.soal.terjawab .no{background:linear-gradient(135deg,#d97706,var(--emas));color:#422006}
+.soal .tks{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+.pilihan{display:grid;gap:10px}
+.opsi{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--garis);background:#fff;cursor:pointer;transition:border-color .12s,background .12s,transform .1s;touch-action:manipulation}
+.opsi:hover{border-color:#a7f3d0;background:#f7fefb}
+.opsi:active{transform:scale(.99)}
+.opsi .hrf{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#f1f5f9;color:#334155;transition:background .12s,color .12s}
+.opsi.kotak .hrf{border-radius:8px}
+.opsi .t{flex:1;padding-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+.opsi[aria-checked=true]{border-color:var(--z5);background:var(--z0);box-shadow:0 0 0 3px rgba(16,185,129,.12)}
+.opsi[aria-checked=true] .hrf{background:var(--z7);color:#fff}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bs .opsi{justify-content:center;font-weight:700}
+.navsoal{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:8px}
+.navsoal button{height:42px;border-radius:10px;border:1.5px solid var(--garis);background:#fff;font-weight:700;cursor:pointer}
+.navsoal button.ok{background:var(--z7);color:#fff;border-color:var(--z7)}
+.akhir{margin-top:18px}
+
+/* ---------- hasil ---------- */
+.hasil{text-align:center;max-width:520px;margin:18px auto 0}
+.cincin{position:relative;width:200px;height:200px;margin:10px auto 6px}
+.cincin svg{transform:rotate(-90deg)}
+.cincin circle{fill:none;stroke-width:14}
+.cincin .bg{stroke:#e2e8f0}
+.cincin .fg{stroke:url(#gradCincin);stroke-linecap:round;stroke-dasharray:502.65;stroke-dashoffset:502.65;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)}
+.cincin .angka{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+.cincin .angka b{font-size:48px;color:var(--z9);line-height:1;font-variant-numeric:tabular-nums}
+.cincin .angka span{color:var(--abu);font-size:13px}
+.statistik{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.statistik div{background:var(--z0);border-radius:14px;padding:10px 6px}
+.statistik b{display:block;font-size:20px;color:var(--z9)}
+.statistik span{font-size:12px;color:var(--abu)}
+.pujian{font-size:18px;font-weight:700;color:var(--z7);margin:4px 0}
+.bintang{position:absolute;width:10px;height:10px;border-radius:2px;opacity:0;animation:bintang 1.6s ease-out forwards}
+@keyframes bintang{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(240deg)}}
+
+/* ---------- loading, modal, toast ---------- */
+.muat{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(6,78,59,.35);opacity:0;pointer-events:none;transition:opacity .15s}
+.muat.on{opacity:1;pointer-events:auto}
+.muat .kotak{background:#fff;border-radius:18px;padding:22px 26px;display:flex;align-items:center;gap:14px;box-shadow:var(--bayang);font-weight:600;color:var(--z9);max-width:86vw}
+.putar{width:34px;height:34px;border-radius:50%;border:4px solid var(--z1);border-top-color:var(--z7);border-right-color:var(--emas);animation:putar .7s linear infinite;flex:none}
+.putar.kecil{width:18px;height:18px;border-width:3px}
+@keyframes putar{to{transform:rotate(360deg)}}
+.kerangka{height:92px;border-radius:16px;background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 37%,#f1f5f9 63%);background-size:400% 100%;animation:kilau 1.2s ease infinite}
+@keyframes kilau{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.modal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.5)}
+.modal .kartu{width:100%;max-width:440px;animation:muncul .25s both}
+.modal .aksi{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,30px);z-index:110;max-width:min(92vw,520px);padding:12px 16px;border-radius:14px;background:#0f172a;color:#fff;font-size:14.5px;box-shadow:var(--bayang);opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.galat{background:var(--merah)}.toast.sukses{background:var(--z7)}
+.kaki{text-align:center;color:var(--abu);font-size:12.5px;padding:10px 16px 26px}
+@media(max-width:420px){.kepala .jdl b{font-size:14.5px}.kartu{padding:16px}.soal{padding:15px}.waktu{font-size:16px;min-width:80px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="latar-foto" id="latarFoto" hidden></div>
+
+<header class="kepala">
+  <img src="gambar/logo.png" alt="Logo STAIN Teungku Dirundeng Meulaboh" width="48" height="48">
+  <div class="jdl">
+    <b>STAIN Teungku Dirundeng Meulaboh</b>
+    <span>Kuis Online · <i id="namaDosen">Dr. Fadhlurrahman Armi, Lc., M.A.</i></span>
+  </div>
+</header>
+
+<!-- ================= BERANDA ================= -->
+<main id="vAwal" class="wadah">
+  <div id="pitaLanjut"></div>
+  <section class="pahlawan muncul">
+    <div class="isi">
+      <small>KUIS ONLINE MAHASISWA</small>
+      <h1>Selamat datang di Kuis Online</h1>
+      <p>Isi nama dan NIM Anda, lalu pilih kuis yang akan dikerjakan.</p>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="kartu muncul" style="animation-delay:.05s">
+      <h2>Identitas Mahasiswa</h2>
+      <label class="label" for="inNama">Nama lengkap</label>
+      <input class="input" id="inNama" autocomplete="name" maxlength="100" placeholder="Contoh: Muhammad Rizki">
+      <label class="label" for="inNim">NIM</label>
+      <input class="input" id="inNim" inputmode="text" autocomplete="off" maxlength="30" placeholder="Contoh: 2301010001">
+      <p style="font-size:13px;color:var(--abu);margin:10px 0 0">Satu NIM hanya dapat mengerjakan setiap kuis satu kali. Pastikan nama dan NIM sudah benar.</p>
+    </section>
+
+    <section class="kartu muncul" style="animation-delay:.1s">
+      <h2 id="judulDaftar">Kuis yang tersedia</h2>
+      <div id="daftarKuis" class="daftar-kuis">
+        <div class="kerangka"></div><div class="kerangka"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="galeri">
+    <figure class="foto muncul" style="margin:0;animation-delay:.15s">
+      <img src="gambar/tempat-belajar.jpg" alt="Tempat belajar STAIN Teungku Dirundeng Meulaboh" loading="lazy">
+      <figcaption><span>Tempat Belajar</span></figcaption>
+    </figure>
+    <section class="kartu muncul" style="animation-delay:.2s">
+      <h2>Petunjuk Pengerjaan</h2>
+      <ol class="petunjuk">
+        <li>Waktu dihitung oleh server sejak Anda menekan <b>Mulai</b> dan tidak dapat dijeda.</li>
+        <li>Jawaban tersimpan otomatis di perangkat ini. Jika halaman tertutup, buka lagi tautan yang sama dan isi nama serta NIM yang sama.</li>
+        <li>Jawaban terkirim otomatis ketika waktu habis.</li>
+        <li>Gunakan koneksi internet yang stabil saat mengirim jawaban.</li>
+      </ol>
+    </section>
+    <figure class="foto lebar muncul" style="margin:0;animation-delay:.25s">
+      <img src="gambar/kampus-hijau.jpg" alt="Foto udara lingkungan kampus hijau STAIN Teungku Dirundeng Meulaboh" loading="lazy">
+      <figcaption><span>Lingkungan Kampus Hijau</span></figcaption>
+    </figure>
+  </div>
+</main>
+
+<!-- ================= PENGERJAAN ================= -->
+<div id="vKerja" hidden>
+  <div class="batang">
+    <div class="dlm">
+      <div class="ttl"><b id="kJudul">Kuis</b><small><span id="kTerjawab">0/0 terjawab</span> · <span class="status-simpan" id="kSimpan">Tersimpan otomatis</span></small></div>
+      <div class="waktu" id="kWaktu" role="timer" aria-live="off">--:--</div>
+    </div>
+    <div class="progres"><i id="kProgres"></i></div>
+  </div>
+  <main class="wadah">
+    <section class="kartu" style="padding:14px 18px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="lencana" id="kIdentitas"></span>
+        <span class="lencana abu" id="kJumlah"></span>
+      </div>
+      <p id="kDesk" style="margin:8px 0 0;color:#334155;white-space:pre-wrap;overflow-wrap:anywhere" hidden></p>
+    </section>
+    <div id="kSoal"></div>
+    <section class="kartu akhir">
+      <h2 style="font-size:16px">Navigasi soal</h2>
+      <div class="navsoal" id="kNav"></div>
+      <button class="tombol emas lebar" id="btnKirim" style="margin-top:16px;font-size:17px;padding:14px">Kirim Jawaban</button>
+    </section>
+  </main>
+</div>
+
+<!-- ================= HASIL ================= -->
+<main id="vHasil" class="wadah" hidden>
+  <section class="kartu hasil muncul" style="position:relative;overflow:hidden">
+    <h2 style="margin-bottom:0" id="hJudul">Hasil Kuis</h2>
+    <div style="color:var(--abu);font-size:14px" id="hIdentitas"></div>
+    <div class="cincin" id="hCincin">
+      <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+        <defs><linearGradient id="gradCincin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs>
+        <circle class="bg" cx="100" cy="100" r="80"/>
+        <circle class="fg" id="hBusur" cx="100" cy="100" r="80"/>
+      </svg>
+      <div class="angka"><b id="hSkor">0</b><span>dari 100</span></div>
+    </div>
+    <div class="pujian" id="hPujian"></div>
+    <div class="statistik">
+      <div><b id="hBenar">0</b><span>Soal benar</span></div>
+      <div><b id="hJumlah">0</b><span>Jumlah soal</span></div>
+      <div><b id="hPoin">0</b><span>Poin</span></div>
+    </div>
+    <p style="font-size:13px;color:var(--abu);margin:0 0 14px" id="hWaktu"></p>
+    <button class="tombol lebar" id="btnKembali">Kembali ke Beranda</button>
+  </section>
+</main>
+
+<footer class="kaki">© STAIN Teungku Dirundeng Meulaboh · Kuis Online</footer>
+
+<div class="muat" id="muat" aria-live="polite"><div class="kotak"><div class="putar"></div><span id="muatTeks">Memuat…</span></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div id="modalWadah"></div>
+
+<script src="config.js"></script>
+<script>
+"use strict";
+/* =========================== utilitas =========================== */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const HURUF = "ABCDEFGHIJ";
+function fmtWaktu(v) {
+  if (!v) return "-";
+  return new Date(v).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function angka(n) { return Number(n).toLocaleString("id-ID", { maximumFractionDigits: 2 }); }
+let toastT;
+function toast(pesan, jenis = "") {
+  const t = $("#toast");
+  t.textContent = pesan; t.className = "toast on " + jenis;
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = "toast " + jenis), jenis === "galat" ? 6000 : 3200);
+}
+function muat(on, teks = "Memuat…") { $("#muatTeks").textContent = teks; $("#muat").classList.toggle("on", on); }
+function modal({ judul, isi, ya = "Ya", tidak = "Batal", jenisYa = "" }) {
+  return new Promise((selesai) => {
+    const w = $("#modalWadah");
+    w.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="kartu"><h2>${esc(judul)}</h2><div>${isi}</div>
+      <div class="aksi">${tidak ? `<button class="tombol garis" data-v="0">${esc(tidak)}</button>` : ""}<button class="tombol ${jenisYa}" data-v="1">${esc(ya)}</button></div></div></div>`;
+    w.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { w.innerHTML = ""; selesai(b.dataset.v === "1"); }));
+    w.querySelector("[data-v='1']").focus();
+  });
+}
+const simpanLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* penuh / mode privat */ } };
+const bacaLS = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+const hapusLS = (k) => { try { localStorage.removeItem(k); } catch (e) { /* abaikan */ } };
+
+/* =========================== API =========================== */
+const KONFIG_KOSONG = typeof SUPABASE_URL === "undefined" || typeof SUPABASE_ANON_KEY === "undefined" ||
+  /GANTI/i.test(SUPABASE_URL + SUPABASE_ANON_KEY) || !/^https?:\/\//.test(SUPABASE_URL) || !SUPABASE_ANON_KEY;
+async function panggil(fn, args) {
+  if (KONFIG_KOSONG) throw new Error("Aplikasi belum dikonfigurasi (config.js).");
+  const url = SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1/api";
+  let terakhir;
+  for (let coba = 0; coba < 3; coba++) {
+    let res;
+    try {
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 30000);
+      res = await fetch(url, { method: "POST", signal: ac.signal,
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY },
+        body: JSON.stringify({ fn, args }) });
+      clearTimeout(t);
+    } catch (e) {
+      terakhir = new Error("Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.");
+      await new Promise((r) => setTimeout(r, 1200 * (coba + 1)));
+      continue;
+    }
+    if (res.status === 401 || res.status === 403) throw new Error("Akses ke server ditolak. Periksa SUPABASE_ANON_KEY di config.js.");
+    if (res.status === 404) throw new Error("Layanan kuis (Edge Function \"api\") belum tersedia di Supabase.");
+    if (!res.ok) { terakhir = new Error(`Server sedang bermasalah (kode ${res.status}). Coba lagi sebentar.`); await new Promise((r) => setTimeout(r, 1200)); continue; }
+    const j = await res.json().catch(() => ({}));
+    if (j.err) throw new Error(j.err);
+    if (!("ok" in j)) throw new Error("Respons server tidak dikenali.");
+    return j.ok;
+  }
+  throw terakhir;
+}
+
+/* =========================== state =========================== */
+const params = new URLSearchParams(location.search);
+const KUIS_TAUTAN = (params.get("kuis") || "").trim().toUpperCase();
+let daftar = [];
+let S = null;          // sesi berjalan
+let jam = null, offset = 0, mengirim = false, sudahPeringatan = {};
+const kunciSesi = (kuis, nim) => `stain-kuis:${kuis}:${nim}`;
+
+/* =========================== beranda =========================== */
+function isiIdentitas() {
+  const id = bacaLS("stain-mhs-identitas");
+  if (id) { $("#inNama").value = id.nama || ""; $("#inNim").value = id.nim || ""; }
+}
+function warnaAksen(i) {
+  const w = ["linear-gradient(#10b981,#047857)", "linear-gradient(#fbbf24,#d97706)", "linear-gradient(#14b8a6,#0f766e)", "linear-gradient(#34d399,#065f46)", "linear-gradient(#f59e0b,#b45309)"];
+  return w[i % w.length];
+}
+function kartuKuis(k, i) {
+  const st = k.status;
+  const lencana = st === "terbuka" ? `<span class="lencana">● Terbuka</span>` :
+    st === "belum" ? `<span class="lencana emas">Dibuka ${esc(fmtWaktu(k.buka))}</span>` :
+    st === "berakhir" ? `<span class="lencana abu">Sudah berakhir</span>` : `<span class="lencana abu">Ditutup</span>`;
+  return `<article class="kuis-item muncul" style="--aksen:${warnaAksen(i)};animation-delay:${i * 0.05}s">
+    <h3>${esc(k.judul)}</h3>${k.deskripsi ? `<p>${esc(k.deskripsi)}</p>` : ""}
+    <div class="meta">${lencana}<span class="lencana abu">⏱ ${k.durasi_menit} menit</span><span class="lencana abu">${k.jumlah_soal} soal</span>
+      ${k.tutup ? `<span class="lencana abu">Tutup ${esc(fmtWaktu(k.tutup))}</span>` : ""}</div>
+    <button class="tombol ${st === "terbuka" ? "" : "garis"} lebar" data-mulai="${esc(k.id)}" ${st === "terbuka" ? "" : "disabled"}>${st === "terbuka" ? "Mulai Kuis" : "Belum dapat dikerjakan"}</button>
+  </article>`;
+}
+function tampilDaftar() {
+  const el = $("#daftarKuis");
+  if (KUIS_TAUTAN) $("#judulDaftar").textContent = "Kuis untuk Anda";
+  if (!daftar.length) {
+    el.innerHTML = `<div class="kosong"><div class="ikon">📚</div><b>Belum ada kuis yang dibuka.</b><br>Silakan tunggu informasi dari dosen.</div>`;
+    return;
+  }
+  el.innerHTML = daftar.map(kartuKuis).join("");
+}
+async function muatInfo() {
+  try {
+    const r = await panggil("info", KUIS_TAUTAN ? { kuis: KUIS_TAUTAN } : {});
+    if (r.nama_dosen) $("#namaDosen").textContent = r.nama_dosen;
+    daftar = r.kuis || [];
+    tampilDaftar();
+  } catch (e) {
+    $("#daftarKuis").innerHTML = `<div class="kosong"><div class="ikon">⚠️</div><b>${esc(e.message)}</b><br><button class="tombol garis" style="margin-top:12px" id="btnUlang">Coba lagi</button></div>`;
+    $("#btnUlang").onclick = () => { $("#daftarKuis").innerHTML = `<div class="kerangka"></div>`; muatInfo(); };
+  }
+}
+function cekBelumTerkirim() {
+  const a = bacaLS("stain-aktif");
+  if (!a || !a.kuis || !bacaLS(kunciSesi(a.kuis, a.nim))) { $("#pitaLanjut").innerHTML = ""; return; }
+  $("#pitaLanjut").innerHTML = `<div class="pita muncul"><b>Anda memiliki kuis “${esc(a.judul || a.kuis)}” yang belum dikirim.</b>
+    <button class="tombol emas" id="btnLanjut">Lanjutkan</button></div>`;
+  $("#btnLanjut").onclick = () => { $("#inNama").value = a.nama; $("#inNim").value = a.nim; mulaiKuis(a.kuis, true); };
+}
+function bacaIdentitas() {
+  const nama = $("#inNama").value.replace(/\s+/g, " ").trim();
+  const nim = $("#inNim").value.replace(/\s+/g, "").toUpperCase();
+  if (nama.length < 3) { toast("Isi nama lengkap Anda terlebih dahulu.", "galat"); $("#inNama").focus(); return null; }
+  if (!/^[A-Z0-9.\-/]{3,30}$/.test(nim)) { toast("Isi NIM dengan benar (tanpa spasi).", "galat"); $("#inNim").focus(); return null; }
+  return { nama, nim };
+}
+async function mulaiKuis(kuisId, lanjutkan = false) {
+  const id = bacaIdentitas(); if (!id) return;
+  const k = daftar.find((x) => x.id === kuisId);
+  const tersimpan = bacaLS(kunciSesi(kuisId, id.nim));
+  if (!lanjutkan && !tersimpan) {
+    const ok = await modal({
+      judul: "Mulai kuis?",
+      isi: `<p style="margin:0 0 8px"><b>${esc(k ? k.judul : kuisId)}</b></p>
+        <p style="margin:0;color:#334155">Nama: <b>${esc(id.nama)}</b><br>NIM: <b>${esc(id.nim)}</b><br>Durasi: <b>${k ? k.durasi_menit : "-"} menit</b></p>
+        <p style="font-size:13.5px;color:var(--abu)">Waktu berjalan di server sejak Anda menekan Mulai dan tidak dapat dijeda.</p>`,
+      ya: "Mulai Sekarang", tidak: "Batal" });
+    if (!ok) return;
+  }
+  simpanLS("stain-mhs-identitas", id);
+  muat(true, "Menyiapkan soal…");
+  try {
+    const r = await panggil("mulai", { kuis: kuisId, nama: id.nama, nim: id.nim, token: tersimpan?.token });
+    masukKerja(r, tersimpan);
+  } catch (e) {
+    toast(e.message, "galat");
+    if (/sudah mengerjakan|sudah habis/.test(e.message)) {
+      const a = bacaLS("stain-aktif"); if (a && a.kuis === kuisId && a.nim === id.nim) { hapusLS("stain-aktif"); hapusLS(kunciSesi(kuisId, id.nim)); cekBelumTerkirim(); }
+    }
+  } finally { muat(false); }
+}
+
+/* =========================== pengerjaan =========================== */
+function masukKerja(r, tersimpan) {
+  const jawaban = tersimpan && tersimpan.sesi === r.sesi ? tersimpan.jawaban || {} : {};
+  S = { ...r, jawaban };
+  offset = Date.parse(r.sekarang) - Date.now();
+  S.batasMs = Date.parse(r.batas);
+  simpanLokal();
+  simpanLS("stain-aktif", { kuis: r.kuis.id, nim: r.nim, nama: r.nama, judul: r.kuis.judul });
+  $("#vAwal").hidden = true; $("#vHasil").hidden = true; $("#vKerja").hidden = false; $("#latarFoto").hidden = false;
+  $("#kJudul").textContent = r.kuis.judul;
+  $("#kIdentitas").textContent = `${r.nama} · ${r.nim}`;
+  $("#kJumlah").textContent = `${r.soal.length} soal · ${r.kuis.durasi_menit} menit`;
+  $("#kDesk").hidden = !r.kuis.deskripsi; $("#kDesk").textContent = r.kuis.deskripsi || "";
+  renderSoal();
+  window.scrollTo(0, 0);
+  if (r.lanjut) toast(Object.keys(jawaban).length ? "Melanjutkan kuis. Jawaban Anda sebelumnya dipulihkan." : "Melanjutkan kuis yang sudah dimulai.", "sukses");
+  sudahPeringatan = {};
+  clearInterval(jam); jam = setInterval(detak, 1000); detak();
+}
+function renderSoal() {
+  const html = S.soal.map((s, i) => {
+    let isi = "";
+    if (s.jenis === "PG" || s.jenis === "PGK") {
+      const kotak = s.jenis === "PGK";
+      isi = `<div class="pilihan" role="${kotak ? "group" : "radiogroup"}">${s.opsi.map((o, j) =>
+        `<button type="button" class="opsi ${kotak ? "kotak" : ""}" role="${kotak ? "checkbox" : "radio"}" aria-checked="false" data-s="${esc(s.id)}" data-v="${o.i}">
+          <span class="hrf">${HURUF[j]}</span><span class="t">${esc(o.t)}</span></button>`).join("")}</div>`;
+      if (kotak) isi = `<p style="margin:-6px 0 10px;font-size:13px;color:var(--emas7);font-weight:600">Pilih semua jawaban yang benar (bisa lebih dari satu).</p>` + isi;
+    } else if (s.jenis === "BS") {
+      isi = `<div class="bs" role="radiogroup">
+        <button type="button" class="opsi" role="radio" aria-checked="false" data-s="${esc(s.id)}" data-v="true"><span class="t">✔ Benar</span></button>
+        <button type="button" class="opsi" role="radio" aria-checked="false" data-s="${esc(s.id)}" data-v="false"><span class="t">✘ Salah</span></button></div>`;
+    } else {
+      isi = `<input class="input" data-is="${esc(s.id)}" maxlength="500" autocomplete="off" placeholder="Ketik jawaban singkat Anda">`;
+    }
+    const jenisTeks = { PG: "Pilihan ganda", PGK: "Pilihan ganda (jawaban lebih dari satu)", BS: "Benar / Salah", IS: "Isian singkat" }[s.jenis];
+    return `<section class="soal" id="soal-${i}" data-id="${esc(s.id)}">
+      <div class="kp"><span class="no">${i + 1}</span><span class="lencana abu">${jenisTeks}</span>${s.bobot !== 1 ? `<span class="lencana emas">Bobot ${angka(s.bobot)}</span>` : ""}</div>
+      <p class="tks">${esc(s.teks)}</p>${isi}</section>`;
+  }).join("");
+  $("#kSoal").innerHTML = html;
+  $("#kNav").innerHTML = S.soal.map((s, i) => `<button type="button" data-ke="${i}" aria-label="Soal ${i + 1}">${i + 1}</button>`).join("");
+  // pulihkan jawaban
+  for (const s of S.soal) {
+    const v = S.jawaban[s.id];
+    if (v === undefined || v === null) continue;
+    if (s.jenis === "IS") { const el = document.querySelector(`[data-is="${CSS.escape(s.id)}"]`); if (el) el.value = v; }
+  }
+  segarkanTampilan();
+}
+function terjawab(s) {
+  const v = S.jawaban[s.id];
+  if (v === undefined || v === null) return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === "string") return v.trim() !== "";
+  return true;
+}
+function segarkanTampilan() {
+  let n = 0;
+  S.soal.forEach((s, i) => {
+    const ok = terjawab(s); if (ok) n++;
+    const kartu = document.getElementById("soal-" + i);
+    kartu.classList.toggle("terjawab", ok);
+    const v = S.jawaban[s.id];
+    kartu.querySelectorAll(".opsi").forEach((b) => {
+      let pilih = false;
+      if (s.jenis === "PG") pilih = v === Number(b.dataset.v);
+      else if (s.jenis === "PGK") pilih = Array.isArray(v) && v.includes(Number(b.dataset.v));
+      else if (s.jenis === "BS") pilih = v === (b.dataset.v === "true");
+      b.setAttribute("aria-checked", pilih ? "true" : "false");
+    });
+    const nb = document.querySelector(`[data-ke="${i}"]`); if (nb) nb.classList.toggle("ok", ok);
+  });
+  $("#kTerjawab").textContent = `${n}/${S.soal.length} terjawab`;
+  $("#kProgres").style.width = (S.soal.length ? (n / S.soal.length) * 100 : 0) + "%";
+}
+let simpanT;
+function simpanLokal() {
+  if (!S) return;
+  simpanLS(kunciSesi(S.kuis.id, S.nim), { sesi: S.sesi, token: S.token, jawaban: S.jawaban, disimpan: Date.now() });
+}
+function tandaiBerubah() {
+  $("#kSimpan").textContent = "Menyimpan…";
+  clearTimeout(simpanT);
+  simpanT = setTimeout(() => { simpanLokal(); $("#kSimpan").textContent = "Tersimpan otomatis ✓"; }, 250);
+}
+$("#kSoal").addEventListener("click", (e) => {
+  const b = e.target.closest(".opsi"); if (!b || !S || mengirim) return;
+  const s = S.soal.find((x) => x.id === b.dataset.s); if (!s) return;
+  if (s.jenis === "PG") S.jawaban[s.id] = Number(b.dataset.v);
+  else if (s.jenis === "BS") S.jawaban[s.id] = b.dataset.v === "true";
+  else if (s.jenis === "PGK") {
+    const a = new Set(Array.isArray(S.jawaban[s.id]) ? S.jawaban[s.id] : []);
+    const v = Number(b.dataset.v); a.has(v) ? a.delete(v) : a.add(v);
+    S.jawaban[s.id] = [...a].sort((x, y) => x - y);
+  }
+  segarkanTampilan(); tandaiBerubah();
+});
+$("#kSoal").addEventListener("input", (e) => {
+  const el = e.target.closest("[data-is]"); if (!el || !S) return;
+  S.jawaban[el.dataset.is] = el.value;
+  segarkanTampilan(); tandaiBerubah();
+});
+$("#kNav").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ke]"); if (!b) return;
+  document.getElementById("soal-" + b.dataset.ke).scrollIntoView({ behavior: "smooth", block: "start" });
+});
+function sisaDetik() { return Math.floor((S.batasMs - (Date.now() + offset)) / 1000); }
+function detak() {
+  if (!S) return;
+  const sisa = Math.max(0, sisaDetik());
+  const j = Math.floor(sisa / 3600), m = Math.floor((sisa % 3600) / 60), d = sisa % 60;
+  const el = $("#kWaktu");
+  el.textContent = (j ? j + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(d).padStart(2, "0");
+  el.classList.toggle("kritis", sisa <= 60); el.classList.toggle("awas", sisa > 60 && sisa <= 300);
+  if (sisa <= 300 && sisa > 60 && !sudahPeringatan[5]) { sudahPeringatan[5] = 1; toast("Sisa waktu 5 menit."); }
+  if (sisa <= 60 && sisa > 0 && !sudahPeringatan[1]) { sudahPeringatan[1] = 1; toast("Sisa waktu 1 menit! Jawaban akan terkirim otomatis.", "galat"); }
+  if (sisa <= 0 && !mengirim) { clearInterval(jam); kirimJawaban(true); }
+}
+function jawabanBersih() {
+  const o = {};
+  for (const s of S.soal) if (terjawab(s)) o[s.id] = s.jenis === "IS" ? String(S.jawaban[s.id]).trim() : S.jawaban[s.id];
+  return o;
+}
+async function kirimJawaban(otomatis) {
+  if (!S || mengirim) return;
+  if (!otomatis) {
+    const kosong = S.soal.filter((s) => !terjawab(s)).length;
+    const ok = await modal({ judul: "Kirim jawaban?",
+      isi: kosong ? `<p style="margin:0">Masih ada <b style="color:var(--merah)">${kosong} soal</b> yang belum dijawab. Jawaban yang sudah dikirim tidak dapat diubah.</p>`
+                  : `<p style="margin:0">Semua soal sudah dijawab. Jawaban yang sudah dikirim tidak dapat diubah.</p>`,
+      ya: "Kirim Sekarang", tidak: "Periksa Lagi", jenisYa: "emas" });
+    if (!ok) return;
+  }
+  mengirim = true;
+  clearTimeout(simpanT); simpanLokal();
+  $("#btnKirim").disabled = true;
+  muat(true, otomatis ? "Waktu habis. Mengirim jawaban…" : "Mengirim jawaban…");
+  const batasCoba = S.batasMs + 85000;
+  while (true) {
+    try {
+      const h = await panggil("kirim", { sesi: S.sesi, token: S.token, jawaban: jawabanBersih(), otomatis: !!otomatis });
+      selesaiKirim(h);
+      return;
+    } catch (e) {
+      const jaringan = /terhubung|bermasalah/.test(e.message);
+      if (jaringan && Date.now() + offset < batasCoba) {
+        muat(true, "Koneksi bermasalah. Mencoba mengirim ulang…");
+        await new Promise((r) => setTimeout(r, 4000));
+        continue;
+      }
+      muat(false); mengirim = false; $("#btnKirim").disabled = false;
+      toast(e.message, "galat");
+      if (/tidak ditemukan|lewat|tidak valid/.test(e.message)) {
+        await modal({ judul: "Jawaban tidak dapat dikirim", isi: `<p style="margin:0">${esc(e.message)}</p>`, ya: "Mengerti", tidak: "" });
+      }
+      return;
+    }
+  }
+}
+function selesaiKirim(h) {
+  clearInterval(jam);
+  const kuisId = S.kuis.id, nim = S.nim;
+  hapusLS(kunciSesi(kuisId, nim)); hapusLS("stain-aktif");
+  S = null; mengirim = false; muat(false);
+  $("#btnKirim").disabled = false;
+  tampilHasil(h);
+}
+function tampilHasil(h) {
+  $("#vKerja").hidden = true; $("#vAwal").hidden = true; $("#vHasil").hidden = false; $("#latarFoto").hidden = false;
+  window.scrollTo(0, 0);
+  $("#hJudul").textContent = h.judul || "Hasil Kuis";
+  $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`;
+  $("#hBenar").textContent = h.benar; $("#hJumlah").textContent = h.jumlah;
+  $("#hPoin").textContent = `${angka(h.poin)}/${angka(h.poin_maks)}`;
+  $("#hWaktu").textContent = (h.sudah_ada ? "Jawaban sudah tercatat sebelumnya · " : "Terkirim · ") + fmtWaktu(h.waktu_kirim);
+  const skor = Number(h.skor) || 0;
+  $("#hPujian").textContent = skor >= 85 ? "Luar biasa! Pertahankan." : skor >= 70 ? "Bagus! Terus tingkatkan." : skor >= 55 ? "Cukup baik, ayo belajar lagi." : "Tetap semangat belajar!";
+  const busur = $("#hBusur"), keliling = 2 * Math.PI * 80;
+  busur.style.transition = "none"; busur.style.strokeDashoffset = keliling;
+  busur.getBoundingClientRect();
+  requestAnimationFrame(() => { busur.style.transition = ""; busur.style.strokeDashoffset = keliling * (1 - skor / 100); });
+  const t0 = performance.now(), el = $("#hSkor");
+  (function naik(t) { const p = Math.min(1, (t - t0) / 1600), e = 1 - Math.pow(1 - p, 3); el.textContent = angka(Math.round(skor * e * 100) / 100); if (p < 1) requestAnimationFrame(naik); })(t0);
+  if (skor >= 80) taburBintang();
+}
+function taburBintang() {
+  const wadah = $("#hCincin"), warna = ["#10b981", "#fbbf24", "#047857", "#f59e0b"];
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElement("i"); b.className = "bintang";
+    const sudut = (i / 18) * Math.PI * 2, jarak = 110 + Math.random() * 40;
+    b.style.cssText = `left:95px;top:95px;background:${warna[i % 4]};--x:${Math.cos(sudut) * jarak}px;--y:${Math.sin(sudut) * jarak}px;animation-delay:${0.9 + Math.random() * 0.3}s`;
+    wadah.appendChild(b); setTimeout(() => b.remove(), 3000);
+  }
+}
+$("#btnKirim").onclick = () => kirimJawaban(false);
+$("#btnKembali").onclick = () => {
+  $("#vHasil").hidden = true; $("#latarFoto").hidden = true; $("#vAwal").hidden = false;
+  cekBelumTerkirim(); muatInfo(); window.scrollTo(0, 0);
+};
+$("#daftarKuis").addEventListener("click", (e) => { const b = e.target.closest("[data-mulai]"); if (b && !b.disabled) mulaiKuis(b.dataset.mulai); });
+window.addEventListener("beforeunload", (e) => { if (S && !mengirim) { simpanLokal(); } });
+document.addEventListener("visibilitychange", () => { if (S && document.visibilityState === "hidden") simpanLokal(); else if (S) detak(); });
+
+/* =========================== mulai =========================== */
+if (KONFIG_KOSONG) {
+  $("#daftarKuis").innerHTML = `<div class="kosong"><div class="ikon">⚙️</div><b>Aplikasi belum dikonfigurasi.</b><br>
+    Pengelola perlu mengisi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di file <code>config.js</code> (lihat README).</div>`;
+} else {
+  isiIdentitas(); cekBelumTerkirim(); muatInfo();
+}
+</script>
+</body>
+</html>

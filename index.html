@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuis Online — STAIN Teungku Dirundeng Meulaboh</title>
+<link rel="icon" href="gambar/logo.png">
+<script>
+  // Router kecil: tautan kuis (?kuis=ID) atau ?hal=mhs → halaman mahasiswa; selain itu → panel dosen.
+  (function () {
+    var p = new URLSearchParams(location.search);
+    var tujuan = (p.get("kuis") || p.get("hal") === "mhs") ? "mahasiswa.html" : "dosen.html";
+    if (p.get("hal") === "mhs") p.delete("hal");
+    var q = p.toString();
+    location.replace(tujuan + (q ? "?" + q : "") + location.hash);
+  })();
+</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#064e3b;color:#fff}</style>
+</head>
+<body>
+<noscript>Aktifkan JavaScript. <a style="color:#fbbf24" href="mahasiswa.html">Halaman mahasiswa</a> · <a style="color:#fbbf24" href="dosen.html">Panel dosen</a></noscript>
+<p>Membuka…</p>
+</body>
+</html>

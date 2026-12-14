@@ -1,0 +1,900 @@
+// deno-lint-ignore-file no-explicit-any
+// =====================================================================
+//  Kuis Online STAIN Teungku Dirundeng Meulaboh — Edge Function "api"
+//
+//  Klien memanggil POST { fn, args } dan menerima { ok: ... } atau
+//  { err: "pesan" } (selalu HTTP 200 untuk kesalahan aplikasi).
+//  fn: info, mulai, kirim, dosen(pin, aksi, data)
+//
+//  SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY sudah tersedia otomatis
+//  di server Supabase. JANGAN menaruh service role key di kode klien.
+// =====================================================================
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const TOLERANSI_KIRIM_DETIK = 90;
+const BATAS_GAGAL_PIN = 10;
+const LAMA_KUNCI_MENIT = 15;
+const JEDA_PIN_SALAH_MS = 1500;
+const UKURAN_HALAMAN = 1000; // batas baris per query Supabase
+
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+class Galat extends Error {}
+function gagal(pesan: string): never {
+  throw new Galat(pesan);
+}
+
+let _db: any = null;
+function db(): any {
+  if (!_db) {
+    _db = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+  }
+  return _db;
+}
+
+// ---------- utilitas ----------
+async function q(p: any): Promise<any> {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data;
+}
+
+/** Ambil semua baris dengan paginasi (Supabase membatasi 1000 baris/query). */
+async function ambilSemua(buat: () => any): Promise<any[]> {
+  const semua: any[] = [];
+  for (let dari = 0; ; dari += UKURAN_HALAMAN) {
+    const data = await q(buat().range(dari, dari + UKURAN_HALAMAN - 1));
+    semua.push(...(data ?? []));
+    if (!data || data.length < UKURAN_HALAMAN) break;
+  }
+  return semua;
+}
+
+function adalahDuplikat(e: any): boolean {
+  return !!e && (e.code === "23505" || /duplicate key/i.test(String(e.message ?? "")));
+}
+
+const sekarang = () => new Date();
+const iso = (d: Date) => d.toISOString();
+const ms = (v: any) => (v ? new Date(v).getTime() : NaN);
+const jeda = (n: number) => new Promise((r) => setTimeout(r, n));
+
+function acakAngka(n: number): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
+}
+function kocok<T>(arr: T[]): T[] {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = acakAngka(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function teksAcak(n: number, abjad = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"): string {
+  let s = "";
+  for (let i = 0; i < n; i++) s += abjad[acakAngka(abjad.length)];
+  return s;
+}
+function tokenAcak(): string {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function sha256hex(s: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+function samaAman(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function bulat(n: number, d = 2): number {
+  const f = 10 ** d;
+  return Math.round((n + Number.EPSILON) * f) / f;
+}
+function teks(v: any, maks: number): string {
+  return String(v ?? "").replace(/\s+/g, " ").trim().slice(0, maks);
+}
+function teksPanjang(v: any, maks: number): string {
+  return String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, maks);
+}
+function normNim(v: any): string {
+  return String(v ?? "").replace(/\s+/g, "").toUpperCase();
+}
+function normKuisId(v: any): string {
+  return String(v ?? "").trim().toUpperCase().slice(0, 40);
+}
+function normNama(v: any): string {
+  return teks(v, 100).toLowerCase();
+}
+/** Normalisasi jawaban isian: tidak peka huruf besar/kecil, spasi, dan titik akhir. */
+function normIsian(v: any): string {
+  return String(v ?? "").replace(/\s+/g, " ").trim().replace(/[.。]+$/u, "").trim().toLowerCase();
+}
+
+// ---------- config ----------
+async function ambilConfig(kunci: string[]): Promise<Record<string, string>> {
+  const rows = await q(db().from("config").select("kunci,nilai").in("kunci", kunci));
+  const o: Record<string, string> = {};
+  for (const r of rows ?? []) o[r.kunci] = r.nilai;
+  return o;
+}
+async function aturConfig(kunci: string, nilai: string) {
+  await q(db().from("config").upsert({ kunci, nilai }, { onConflict: "kunci" }));
+}
+async function hapusConfig(kunci: string[]) {
+  await q(db().from("config").delete().in("kunci", kunci));
+}
+async function namaDosen(): Promise<string> {
+  const c = await ambilConfig(["nama_dosen"]);
+  return c.nama_dosen || "Dr. Fadhlurrahman Armi, Lc., M.A.";
+}
+
+// ---------- status kuis ----------
+function statusKuis(k: any, t = Date.now()): "nonaktif" | "belum" | "berakhir" | "terbuka" {
+  if (!k.aktif) return "nonaktif";
+  if (k.buka && ms(k.buka) > t) return "belum";
+  if (k.tutup && ms(k.tutup) <= t) return "berakhir";
+  return "terbuka";
+}
+function ringkasKuis(k: any, jumlahSoal: number) {
+  return {
+    id: k.id,
+    judul: k.judul,
+    deskripsi: k.deskripsi,
+    durasi_menit: k.durasi_menit,
+    buka: k.buka,
+    tutup: k.tutup,
+    jumlah_soal: jumlahSoal,
+    status: statusKuis(k),
+  };
+}
+async function hitungSoal(ids: string[]): Promise<Record<string, number>> {
+  const n: Record<string, number> = {};
+  if (!ids.length) return n;
+  const rows = await ambilSemua(() =>
+    db().from("soal").select("id,kuis_id").in("kuis_id", ids).order("id")
+  );
+  for (const r of rows) n[r.kuis_id] = (n[r.kuis_id] ?? 0) + 1;
+  return n;
+}
+async function ambilKuis(id: string): Promise<any> {
+  return await q(db().from("kuis").select("*").eq("id", id).maybeSingle());
+}
+async function ambilSoal(kuisId: string): Promise<any[]> {
+  return await ambilSemua(() =>
+    db().from("soal").select("*").eq("kuis_id", kuisId).order("no").order("id")
+  );
+}
+
+// ---------- penilaian (HANYA di server) ----------
+function rapikanJawaban(s: any, v: any): any {
+  const nOpsi = Array.isArray(s.opsi) ? s.opsi.length : 0;
+  const indeksSah = (x: any) => Number.isInteger(x) && x >= 0 && x < nOpsi;
+  switch (s.jenis) {
+    case "PG":
+      return indeksSah(v) ? v : null;
+    case "PGK": {
+      if (!Array.isArray(v)) return null;
+      const a = [...new Set(v.filter(indeksSah))].sort((x: any, y: any) => x - y);
+      return a.length ? a : null;
+    }
+    case "BS":
+      return typeof v === "boolean" ? v : null;
+    case "IS": {
+      const t = String(v ?? "").trim().slice(0, 500);
+      return t ? t : null;
+    }
+  }
+  return null;
+}
+function jawabanBenar(s: any, v: any): boolean {
+  if (v === null || v === undefined) return false;
+  switch (s.jenis) {
+    case "PG":
+      return v === Number(s.kunci);
+    case "PGK": {
+      const k = [...new Set((s.kunci ?? []).map(Number))].sort((a: any, b: any) => a - b);
+      return Array.isArray(v) && v.length === k.length && v.every((x: any, i: number) => x === k[i]);
+    }
+    case "BS":
+      return v === (s.kunci === true || s.kunci === "true");
+    case "IS": {
+      const diterima = String(s.kunci ?? "").split(";").map(normIsian).filter(Boolean);
+      return diterima.includes(normIsian(v));
+    }
+  }
+  return false;
+}
+function nilai(soal: any[], jawaban: Record<string, any>) {
+  let poin = 0, maks = 0, benar = 0;
+  const detail: Record<string, boolean> = {};
+  for (const s of soal) {
+    const b = Number(s.bobot) || 1;
+    maks += b;
+    const ok = jawabanBenar(s, jawaban[String(s.id)] ?? null);
+    detail[String(s.id)] = ok;
+    if (ok) {
+      poin += b;
+      benar++;
+    }
+  }
+  return {
+    poin: bulat(poin),
+    poin_maks: bulat(maks),
+    skor: maks > 0 ? bulat((poin / maks) * 100) : 0,
+    benar,
+    jumlah: soal.length,
+    detail,
+  };
+}
+
+// =====================================================================
+//  MAHASISWA
+// =====================================================================
+async function info(args: any) {
+  const nama_dosen = await namaDosen();
+  const id = normKuisId(args?.kuis);
+  if (id) {
+    const k = await ambilKuis(id);
+    if (!k) gagal("Kuis tidak ditemukan. Periksa kembali tautan dari dosen Anda.");
+    const n = await hitungSoal([k.id]);
+    return { nama_dosen, sekarang: iso(sekarang()), kuis: [ringkasKuis(k, n[k.id] ?? 0)] };
+  }
+  const daftar = await ambilSemua(() =>
+    db().from("kuis").select("*").eq("aktif", true).order("dibuat", { ascending: false }).order("id")
+  );
+  const tampil = daftar.filter((k) => ["terbuka", "belum"].includes(statusKuis(k)));
+  const n = await hitungSoal(tampil.map((k) => k.id));
+  return {
+    nama_dosen,
+    sekarang: iso(sekarang()),
+    kuis: tampil.map((k) => ringkasKuis(k, n[k.id] ?? 0)),
+  };
+}
+
+function paketSesi(k: any, sesi: any, soal: any[], lanjut: boolean) {
+  const t = sekarang();
+  const peta = new Map(soal.map((s) => [String(s.id), s]));
+  const urutan = sesi.urutan ?? {};
+  const ids: string[] = (urutan.soal ?? soal.map((s) => String(s.id))).filter((id: string) => peta.has(id));
+  const daftar = ids.map((id) => {
+    const s = peta.get(id);
+    const nOpsi = Array.isArray(s.opsi) ? s.opsi.length : 0;
+    let perm: number[] = urutan.opsi?.[id] ?? [...Array(nOpsi).keys()];
+    if (perm.length !== nOpsi) perm = [...Array(nOpsi).keys()];
+    // CATATAN: kunci jawaban sengaja TIDAK disertakan.
+    return {
+      id: String(s.id),
+      jenis: s.jenis,
+      teks: s.teks,
+      bobot: Number(s.bobot),
+      opsi: s.jenis === "PG" || s.jenis === "PGK" ? perm.map((i) => ({ i, t: s.opsi[i] })) : [],
+    };
+  });
+  return {
+    sesi: sesi.id,
+    token: sesi.token,
+    lanjut,
+    nama: sesi.nama,
+    nim: sesi.nim,
+    kuis: { id: k.id, judul: k.judul, deskripsi: k.deskripsi, durasi_menit: k.durasi_menit },
+    mulai: sesi.mulai,
+    batas: sesi.batas,
+    sekarang: iso(t),
+    sisa_detik: Math.max(0, Math.floor((ms(sesi.batas) - t.getTime()) / 1000)),
+    soal: daftar,
+  };
+}
+
+async function pesanSudahMengerjakan(kuisId: string, nim: string): Promise<string | null> {
+  const log = await q(
+    db().from("log_jawaban").select("waktu_kirim").eq("kuis_id", kuisId).eq("nim", nim).maybeSingle(),
+  );
+  if (!log) return null;
+  return `NIM ${nim} sudah mengerjakan kuis ini. Setiap NIM hanya dapat mengerjakan satu kali.`;
+}
+
+async function mulai(args: any, ulang = false): Promise<any> {
+  const nama = teks(args?.nama, 100);
+  const nim = normNim(args?.nim);
+  const kuisId = normKuisId(args?.kuis);
+  if (nama.length < 3) gagal("Nama lengkap wajib diisi (minimal 3 huruf).");
+  if (!/^[A-Z0-9.\-/]{3,30}$/.test(nim)) gagal("NIM tidak valid. Gunakan angka/huruf tanpa spasi (3–30 karakter).");
+  if (!kuisId) gagal("Pilih kuis terlebih dahulu.");
+
+  const k = await ambilKuis(kuisId);
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const sudah = await pesanSudahMengerjakan(k.id, nim);
+  if (sudah) gagal(sudah);
+
+  const lama = await q(db().from("sesi").select("*").eq("kuis_id", k.id).eq("nim", nim).maybeSingle());
+  if (lama) {
+    const cocok = (args?.token && samaAman(String(args.token), lama.token)) || normNama(lama.nama) === normNama(nama);
+    if (!cocok) {
+      gagal("NIM ini sedang dipakai mengerjakan kuis ini. Jika ini NIM Anda, tulis nama persis sama seperti saat pertama memulai.");
+    }
+    if (lama.selesai) gagal(`NIM ${nim} sudah mengerjakan kuis ini.`);
+    if (Date.now() > ms(lama.batas) + TOLERANSI_KIRIM_DETIK * 1000) {
+      gagal("Waktu pengerjaan Anda sudah habis dan jawaban tidak terkirim. Silakan hubungi dosen untuk di-reset.");
+    }
+    return paketSesi(k, lama, await ambilSoal(k.id), true);
+  }
+
+  const st = statusKuis(k);
+  if (st === "nonaktif") gagal("Kuis ini sedang ditutup oleh dosen.");
+  if (st === "belum") gagal(`Kuis ini belum dibuka. Dibuka pada ${new Date(k.buka).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB.`);
+  if (st === "berakhir") gagal("Waktu kuis ini sudah berakhir.");
+
+  const soal = await ambilSoal(k.id);
+  if (!soal.length) gagal("Kuis ini belum memiliki soal.");
+
+  const t = sekarang();
+  let batas = t.getTime() + k.durasi_menit * 60_000;
+  if (k.tutup) batas = Math.min(batas, ms(k.tutup));
+  const ids = soal.map((s) => String(s.id));
+  const opsi: Record<string, number[]> = {};
+  for (const s of soal) {
+    if ((s.jenis === "PG" || s.jenis === "PGK") && Array.isArray(s.opsi)) {
+      opsi[String(s.id)] = kocok([...Array(s.opsi.length).keys()]);
+    }
+  }
+  const baris = {
+    id: crypto.randomUUID(),
+    kuis_id: k.id,
+    nim,
+    nama,
+    token: tokenAcak(),
+    urutan: { soal: k.acak_soal ? kocok(ids) : ids, opsi },
+    mulai: iso(t),
+    batas: iso(new Date(batas)),
+  };
+  const { data, error } = await db().from("sesi").insert(baris).select().single();
+  if (error) {
+    // Dua permintaan bersamaan untuk NIM yang sama: constraint unik memutuskan.
+    if (adalahDuplikat(error) && !ulang) return await mulai(args, true);
+    if (adalahDuplikat(error)) gagal("NIM ini sedang dipakai mengerjakan kuis ini.");
+    throw error;
+  }
+  return paketSesi(k, data, soal, false);
+}
+
+function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
+  return {
+    judul: k?.judul ?? "",
+    nama: log.nama,
+    nim: log.nim,
+    skor: Number(log.skor),
+    benar: log.benar,
+    jumlah: log.jumlah,
+    poin: Number(log.poin),
+    poin_maks: Number(log.poin_maks),
+    waktu_kirim: log.waktu_kirim,
+    sudah_ada: sudahAda,
+  };
+}
+
+async function kirim(args: any) {
+  const sesiId = String(args?.sesi ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(sesiId)) gagal("Sesi tidak valid. Silakan mulai ulang kuis.");
+  const sesi = await q(db().from("sesi").select("*").eq("id", sesiId).maybeSingle());
+  if (!sesi) gagal("Sesi tidak ditemukan (mungkin sudah di-reset dosen). Silakan mulai ulang kuis.");
+  if (!samaAman(String(args?.token ?? ""), sesi.token)) gagal("Sesi tidak valid.");
+  const k = await ambilKuis(sesi.kuis_id);
+
+  const ada = await q(
+    db().from("log_jawaban").select("*").eq("kuis_id", sesi.kuis_id).eq("nim", sesi.nim).maybeSingle(),
+  );
+  if (ada) return hasilUntukMahasiswa(ada, k, true);
+
+  const t = sekarang();
+  if (t.getTime() > ms(sesi.batas) + TOLERANSI_KIRIM_DETIK * 1000) {
+    gagal("Batas waktu pengiriman sudah lewat. Silakan hubungi dosen.");
+  }
+
+  const soal = await ambilSoal(sesi.kuis_id);
+  const masuk = args?.jawaban && typeof args.jawaban === "object" ? args.jawaban : {};
+  const jawaban: Record<string, any> = {};
+  for (const s of soal) {
+    const v = rapikanJawaban(s, masuk[String(s.id)]);
+    if (v !== null) jawaban[String(s.id)] = v;
+  }
+  const n = nilai(soal, jawaban);
+  const baris = {
+    kuis_id: sesi.kuis_id,
+    sesi_id: sesi.id,
+    nim: sesi.nim,
+    nama: sesi.nama,
+    jawaban,
+    ...n,
+    mulai: sesi.mulai,
+    waktu_kirim: iso(t),
+    durasi_detik: Math.max(0, Math.round((t.getTime() - ms(sesi.mulai)) / 1000)),
+    otomatis: args?.otomatis === true,
+  };
+  const { data, error } = await db().from("log_jawaban").insert(baris).select().single();
+  if (error) {
+    if (adalahDuplikat(error)) {
+      const log = await q(
+        db().from("log_jawaban").select("*").eq("kuis_id", sesi.kuis_id).eq("nim", sesi.nim).single(),
+      );
+      return hasilUntukMahasiswa(log, k, true);
+    }
+    throw error;
+  }
+  await q(db().from("sesi").update({ selesai: iso(t) }).eq("id", sesi.id));
+  return hasilUntukMahasiswa(data, k, false);
+}
+
+// =====================================================================
+//  DOSEN
+// =====================================================================
+async function cekPin(pin: any) {
+  const c = await ambilConfig(["pin_hash", "pin_gagal", "pin_kunci"]);
+  if (!c.pin_hash) {
+    gagal("PIN dosen belum diatur. Jalankan perintah GANTI PIN di SQL Editor Supabase (lihat README).");
+  }
+  const kunciSampai = ms(c.pin_kunci);
+  if (kunciSampai > Date.now()) {
+    const menit = Math.max(1, Math.ceil((kunciSampai - Date.now()) / 60_000));
+    gagal(`Login dikunci karena terlalu banyak PIN salah. Coba lagi dalam ${menit} menit.`);
+  }
+  const h = await sha256hex("stain:" + String(pin ?? "").trim().toUpperCase());
+  if (!samaAman(h, c.pin_hash.trim().toLowerCase())) {
+    await jeda(JEDA_PIN_SALAH_MS);
+    const n = (parseInt(c.pin_gagal ?? "0", 10) || 0) + 1;
+    if (n >= BATAS_GAGAL_PIN) {
+      await aturConfig("pin_kunci", iso(new Date(Date.now() + LAMA_KUNCI_MENIT * 60_000)));
+      await aturConfig("pin_gagal", "0");
+      gagal(`PIN salah ${BATAS_GAGAL_PIN} kali. Login dikunci selama ${LAMA_KUNCI_MENIT} menit.`);
+    }
+    await aturConfig("pin_gagal", String(n));
+    gagal(`PIN salah. Sisa percobaan: ${BATAS_GAGAL_PIN - n}.`);
+  }
+  if ((c.pin_gagal && c.pin_gagal !== "0") || c.pin_kunci) await hapusConfig(["pin_gagal", "pin_kunci"]);
+}
+
+function waktuOpsional(v: any, label: string): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  const t = Date.parse(String(v));
+  if (Number.isNaN(t)) gagal(`${label} tidak valid.`);
+  return iso(new Date(t));
+}
+
+function validasiSoal(daftar: any): any[] {
+  if (!Array.isArray(daftar) || daftar.length === 0) gagal("Kuis harus memiliki minimal 1 soal.");
+  if (daftar.length > 300) gagal("Maksimal 300 soal per kuis.");
+  return daftar.map((s: any, i: number) => {
+    const no = i + 1;
+    const jenis = String(s?.jenis ?? "");
+    if (!["PG", "PGK", "BS", "IS"].includes(jenis)) gagal(`Soal nomor ${no}: jenis soal tidak dikenal.`);
+    const tk = teksPanjang(s?.teks, 5000);
+    if (!tk) gagal(`Soal nomor ${no}: teks soal masih kosong.`);
+    const bobot = Number(s?.bobot ?? 1);
+    if (!Number.isFinite(bobot) || bobot <= 0 || bobot > 1000) gagal(`Soal nomor ${no}: bobot harus angka lebih dari 0.`);
+    let opsi: string[] = [];
+    let kunci: any;
+    if (jenis === "PG" || jenis === "PGK") {
+      if (!Array.isArray(s.opsi) || s.opsi.length < 2) gagal(`Soal nomor ${no}: minimal 2 pilihan jawaban.`);
+      if (s.opsi.length > 10) gagal(`Soal nomor ${no}: maksimal 10 pilihan jawaban.`);
+      opsi = s.opsi.map((o: any) => teksPanjang(o, 1000));
+      opsi.forEach((o, j) => {
+        if (!o) gagal(`Soal nomor ${no}: pilihan ${String.fromCharCode(65 + j)} masih kosong.`);
+      });
+      const sah = (x: any) => Number.isInteger(x) && x >= 0 && x < opsi.length;
+      if (jenis === "PG") {
+        kunci = Number(s.kunci);
+        if (!sah(kunci)) gagal(`Soal nomor ${no}: pilih satu kunci jawaban.`);
+      } else {
+        kunci = Array.isArray(s.kunci) ? [...new Set(s.kunci.map(Number))].filter(sah).sort((a: any, b: any) => a - b) : [];
+        if (!kunci.length) gagal(`Soal nomor ${no}: centang minimal satu kunci jawaban.`);
+      }
+    } else if (jenis === "BS") {
+      if (s.kunci !== true && s.kunci !== false) gagal(`Soal nomor ${no}: pilih kunci Benar atau Salah.`);
+      kunci = s.kunci;
+    } else {
+      kunci = String(s.kunci ?? "").split(";").map((x) => x.trim()).filter(Boolean).join(";").slice(0, 2000);
+      if (!kunci) gagal(`Soal nomor ${no}: isi minimal satu jawaban yang diterima.`);
+    }
+    return { no, jenis, teks: tk, opsi, kunci, bobot: bulat(bobot, 4), id: s?.id ?? null };
+  });
+}
+
+async function adaPeserta(kuisId: string): Promise<number> {
+  const { count, error } = await db().from("sesi").select("id", { count: "exact", head: true }).eq("kuis_id", kuisId);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function nilaiUlang(kuisId: string): Promise<number> {
+  const soal = await ambilSoal(kuisId);
+  const logs = await ambilSemua(() =>
+    db().from("log_jawaban").select("id,jawaban").eq("kuis_id", kuisId).order("id")
+  );
+  for (const l of logs) {
+    const n = nilai(soal, l.jawaban ?? {});
+    await q(db().from("log_jawaban").update(n).eq("id", l.id));
+  }
+  return logs.length;
+}
+
+async function simpanKuis(d: any) {
+  const judul = teks(d?.judul, 200);
+  if (!judul) gagal("Judul kuis wajib diisi.");
+  const durasi = Math.round(Number(d?.durasi_menit));
+  if (!Number.isFinite(durasi) || durasi < 1 || durasi > 600) gagal("Durasi harus 1–600 menit.");
+  const buka = waktuOpsional(d?.buka, "Waktu buka");
+  const tutup = waktuOpsional(d?.tutup, "Waktu tutup");
+  if (buka && tutup && ms(tutup) <= ms(buka)) gagal("Waktu tutup harus setelah waktu buka.");
+  const meta = {
+    judul,
+    deskripsi: teksPanjang(d?.deskripsi, 2000),
+    durasi_menit: durasi,
+    buka,
+    tutup,
+    aktif: d?.aktif === true,
+    acak_soal: d?.acak_soal === true,
+    diubah: iso(sekarang()),
+  };
+  const soal = validasiSoal(d?.soal);
+  const id = normKuisId(d?.id);
+
+  if (id) {
+    const k = await ambilKuis(id);
+    if (!k) gagal("Kuis tidak ditemukan (mungkin sudah dihapus).");
+    const peserta = await adaPeserta(id);
+    if (peserta > 0) {
+      // Sudah ada peserta: hanya teks/kunci/bobot yang boleh berubah.
+      const lama = await ambilSoal(id);
+      const pesan = "Kuis sudah memiliki peserta: jumlah, urutan, jenis soal, dan jumlah pilihan tidak boleh diubah.";
+      if (lama.length !== soal.length) gagal(pesan);
+      soal.forEach((s, i) => {
+        const l = lama[i];
+        if (l.jenis !== s.jenis || (l.opsi?.length ?? 0) !== s.opsi.length) gagal(pesan);
+        if (s.id !== null && String(s.id) !== String(l.id)) gagal(pesan);
+      });
+      await q(db().from("kuis").update(meta).eq("id", id));
+      for (let i = 0; i < soal.length; i++) {
+        const s = soal[i];
+        await q(
+          db().from("soal").update({ teks: s.teks, opsi: s.opsi, kunci: s.kunci, bobot: s.bobot }).eq("id", lama[i].id),
+        );
+      }
+      const dinilaiUlang = await nilaiUlang(id);
+      return { id, terkunci: true, dinilai_ulang: dinilaiUlang };
+    }
+    await q(db().from("kuis").update(meta).eq("id", id));
+    await q(db().from("soal").delete().eq("kuis_id", id));
+    await q(db().from("soal").insert(soal.map(({ id: _x, ...s }) => ({ ...s, kuis_id: id }))));
+    return { id, terkunci: false, dinilai_ulang: 0 };
+  }
+
+  for (let coba = 0; coba < 5; coba++) {
+    const baru = teksAcak(6);
+    const { error } = await db().from("kuis").insert({ id: baru, ...meta, dibuat: iso(sekarang()) });
+    if (error) {
+      if (adalahDuplikat(error)) continue;
+      throw error;
+    }
+    await q(db().from("soal").insert(soal.map(({ id: _x, ...s }) => ({ ...s, kuis_id: baru }))));
+    return { id: baru, terkunci: false, dinilai_ulang: 0 };
+  }
+  gagal("Gagal membuat ID kuis. Silakan coba lagi.");
+}
+
+async function aksiData() {
+  const kuis = await ambilSemua(() =>
+    db().from("kuis").select("*").order("dibuat", { ascending: false }).order("id")
+  );
+  const nSoal = await hitungSoal(kuis.map((k) => k.id));
+  const logs = await ambilSemua(() => db().from("log_jawaban").select("id,kuis_id,skor").order("id"));
+  const sesi = await ambilSemua(() =>
+    db().from("sesi").select("id,kuis_id,batas").is("selesai", null).order("id")
+  );
+  const t = Date.now();
+  const agg: Record<string, { n: number; total: number; aktif: number }> = {};
+  const a = (id: string) => (agg[id] ??= { n: 0, total: 0, aktif: 0 });
+  for (const l of logs) {
+    a(l.kuis_id).n++;
+    a(l.kuis_id).total += Number(l.skor);
+  }
+  for (const s of sesi) if (ms(s.batas) + TOLERANSI_KIRIM_DETIK * 1000 > t) a(s.kuis_id).aktif++;
+  return {
+    nama_dosen: await namaDosen(),
+    sekarang: iso(sekarang()),
+    kuis: kuis.map((k) => {
+      const g = agg[k.id] ?? { n: 0, total: 0, aktif: 0 };
+      return {
+        ...k,
+        jumlah_soal: nSoal[k.id] ?? 0,
+        peserta: g.n,
+        rata: g.n ? bulat(g.total / g.n) : null,
+        mengerjakan: g.aktif,
+        status: statusKuis(k),
+      };
+    }),
+  };
+}
+
+async function aksiSoal(d: any) {
+  const id = normKuisId(d?.id);
+  const k = await ambilKuis(id);
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const soal = await ambilSoal(id);
+  const peserta = await adaPeserta(id);
+  return {
+    kuis: k,
+    peserta,
+    terkunci: peserta > 0,
+    soal: soal.map((s) => ({
+      id: s.id,
+      jenis: s.jenis,
+      teks: s.teks,
+      opsi: s.opsi ?? [],
+      kunci: s.kunci,
+      bobot: Number(s.bobot),
+    })),
+  };
+}
+
+async function aksiStatus(d: any) {
+  const id = normKuisId(d?.id);
+  if (!(await ambilKuis(id))) gagal("Kuis tidak ditemukan.");
+  const aktif = d?.aktif === true;
+  await q(db().from("kuis").update({ aktif, diubah: iso(sekarang()) }).eq("id", id));
+  return { id, aktif };
+}
+
+async function aksiHapus(d: any) {
+  const id = normKuisId(d?.id);
+  if (!(await ambilKuis(id))) gagal("Kuis tidak ditemukan.");
+  await q(db().from("kuis").delete().eq("id", id));
+  return { id };
+}
+
+async function aksiHasil(d: any) {
+  const id = normKuisId(d?.id);
+  const k = await ambilKuis(id);
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const logs = await ambilSemua(() =>
+    db().from("log_jawaban")
+      .select("id,nim,nama,skor,benar,jumlah,poin,poin_maks,mulai,waktu_kirim,durasi_detik,otomatis")
+      .eq("kuis_id", id).order("waktu_kirim").order("id")
+  );
+  const sesi = await ambilSemua(() =>
+    db().from("sesi").select("id,nim,nama,mulai,batas").eq("kuis_id", id).is("selesai", null).order("mulai").order("id")
+  );
+  const nSoal = await hitungSoal([id]);
+  const skor = logs.map((l) => Number(l.skor));
+  const t = Date.now();
+  return {
+    kuis: { ...k, jumlah_soal: nSoal[id] ?? 0, status: statusKuis(k) },
+    peserta: logs.map((l) => ({ ...l, skor: Number(l.skor), poin: Number(l.poin), poin_maks: Number(l.poin_maks) })),
+    belum_kirim: sesi.map((s) => ({
+      ...s,
+      habis: ms(s.batas) + TOLERANSI_KIRIM_DETIK * 1000 < t,
+    })),
+    statistik: {
+      n: logs.length,
+      rata: skor.length ? bulat(skor.reduce((a, b) => a + b, 0) / skor.length) : null,
+      maks: skor.length ? Math.max(...skor) : null,
+      min: skor.length ? Math.min(...skor) : null,
+    },
+  };
+}
+
+function kategoriP(p: number): string {
+  if (p > 0.7) return "Mudah";
+  if (p >= 0.3) return "Sedang";
+  return "Sukar";
+}
+function kategoriD(dv: number): string {
+  if (dv >= 0.4) return "Sangat baik";
+  if (dv >= 0.3) return "Baik";
+  if (dv >= 0.2) return "Cukup";
+  if (dv >= 0) return "Kurang";
+  return "Perlu revisi";
+}
+
+async function aksiAnalisis(d: any) {
+  const id = normKuisId(d?.id);
+  const k = await ambilKuis(id);
+  if (!k) gagal("Kuis tidak ditemukan.");
+  const soal = await ambilSoal(id);
+  const logs = await ambilSemua(() =>
+    db().from("log_jawaban").select("id,skor,jawaban,detail").eq("kuis_id", id).order("id")
+  );
+  const n = logs.length;
+  const urut = logs.slice().sort((a, b) => Number(b.skor) - Number(a.skor));
+  const g = n >= 2 ? Math.max(1, Math.round(n * 0.27)) : 0;
+  const atas = urut.slice(0, g), bawah = urut.slice(n - g);
+  const benarDi = (kel: any[], s: any) => kel.filter((l) => jawabanBenar(s, (l.jawaban ?? {})[String(s.id)] ?? null)).length;
+
+  const hasil = soal.map((s, i) => {
+    const sid = String(s.id);
+    let benar = 0, kosong = 0;
+    const sebaran: { label: string; jumlah: number; kunci: boolean }[] = [];
+    if (s.jenis === "PG" || s.jenis === "PGK") {
+      const kunci = s.jenis === "PG" ? [Number(s.kunci)] : (s.kunci ?? []).map(Number);
+      (s.opsi ?? []).forEach((o: string, j: number) =>
+        sebaran.push({ label: `${String.fromCharCode(65 + j)}. ${o}`, jumlah: 0, kunci: kunci.includes(j) })
+      );
+    } else if (s.jenis === "BS") {
+      sebaran.push({ label: "Benar", jumlah: 0, kunci: s.kunci === true }, { label: "Salah", jumlah: 0, kunci: s.kunci === false });
+    }
+    const isian: Record<string, { label: string; jumlah: number; kunci: boolean }> = {};
+    for (const l of logs) {
+      const v = (l.jawaban ?? {})[sid];
+      if (v === undefined || v === null) {
+        kosong++;
+        continue;
+      }
+      if (jawabanBenar(s, v)) benar++;
+      if (s.jenis === "PG" && sebaran[v]) sebaran[v].jumlah++;
+      else if (s.jenis === "PGK" && Array.isArray(v)) v.forEach((j: number) => sebaran[j] && sebaran[j].jumlah++);
+      else if (s.jenis === "BS") sebaran[v ? 0 : 1].jumlah++;
+      else if (s.jenis === "IS") {
+        const kunciN = normIsian(v);
+        isian[kunciN] ??= { label: String(v).trim(), jumlah: 0, kunci: jawabanBenar(s, v) };
+        isian[kunciN].jumlah++;
+      }
+    }
+    if (s.jenis === "IS") {
+      sebaran.push(...Object.values(isian).sort((a, b) => b.jumlah - a.jumlah).slice(0, 12));
+    }
+    const p = n ? benar / n : 0;
+    const dv = g ? (benarDi(atas, s) - benarDi(bawah, s)) / g : 0;
+    return {
+      no: i + 1,
+      id: s.id,
+      jenis: s.jenis,
+      teks: s.teks,
+      bobot: Number(s.bobot),
+      kunci: s.kunci,
+      benar,
+      kosong,
+      p: bulat(p, 3),
+      d: bulat(dv, 3),
+      kategori_p: n ? kategoriP(p) : "-",
+      kategori_d: g ? kategoriD(dv) : "-",
+      sebaran,
+    };
+  });
+  return { kuis: { id: k.id, judul: k.judul }, n, kelompok: g, soal: hasil };
+}
+
+async function aksiPantau() {
+  const sesi = await ambilSemua(() =>
+    db().from("sesi").select("id,kuis_id,nim,nama,mulai,batas").is("selesai", null).order("mulai").order("id")
+  );
+  const sejak = iso(new Date(Date.now() - 60 * 60_000));
+  const baru = await ambilSemua(() =>
+    db().from("log_jawaban").select("id,kuis_id,nim,nama,skor,waktu_kirim,otomatis")
+      .gte("waktu_kirim", sejak).order("waktu_kirim", { ascending: false }).order("id")
+  );
+  const ids = [...new Set([...sesi, ...baru].map((x) => x.kuis_id))];
+  const kuis = ids.length ? await ambilSemua(() => db().from("kuis").select("id,judul").in("id", ids).order("id")) : [];
+  const judul: Record<string, string> = {};
+  for (const k of kuis) judul[k.id] = k.judul;
+  const t = sekarang();
+  return {
+    sekarang: iso(t),
+    mengerjakan: sesi.map((s) => {
+      const sisa = Math.floor((ms(s.batas) - t.getTime()) / 1000);
+      return {
+        ...s,
+        judul: judul[s.kuis_id] ?? s.kuis_id,
+        sisa_detik: sisa,
+        status: sisa > 0 ? "mengerjakan" : sisa > -TOLERANSI_KIRIM_DETIK ? "mengirim" : "habis",
+      };
+    }),
+    selesai: baru.map((l) => ({ ...l, skor: Number(l.skor), judul: judul[l.kuis_id] ?? l.kuis_id })),
+  };
+}
+
+async function aksiReset(d: any) {
+  const id = normKuisId(d?.id);
+  const nim = normNim(d?.nim);
+  if (!id || !nim) gagal("Kuis dan NIM wajib diisi.");
+  await q(db().from("log_jawaban").delete().eq("kuis_id", id).eq("nim", nim));
+  await q(db().from("sesi").delete().eq("kuis_id", id).eq("nim", nim));
+  return { id, nim };
+}
+
+async function aksiRekap() {
+  const kuis = await ambilSemua(() =>
+    db().from("kuis").select("id,judul,dibuat,aktif").order("dibuat").order("id")
+  );
+  const nilai = await ambilSemua(() =>
+    db().from("log_jawaban").select("id,kuis_id,nim,nama,skor,waktu_kirim").order("id")
+  );
+  return {
+    nama_dosen: await namaDosen(),
+    kuis,
+    nilai: nilai.map((l) => ({ kuis_id: l.kuis_id, nim: l.nim, nama: l.nama, skor: Number(l.skor), waktu_kirim: l.waktu_kirim })),
+  };
+}
+
+async function aksiPengaturan(d: any) {
+  if (d && d.nama_dosen !== undefined) {
+    const nm = teks(d.nama_dosen, 150);
+    if (nm.length < 3) gagal("Nama dosen minimal 3 karakter.");
+    await aturConfig("nama_dosen", nm);
+  }
+  if (d && d.pin_baru !== undefined) {
+    const p = String(d.pin_baru ?? "").trim();
+    if (!/^[A-Za-z0-9]{4,32}$/.test(p)) gagal("PIN baru harus 4–32 karakter berupa huruf atau angka.");
+    await aturConfig("pin_hash", await sha256hex("stain:" + p.toUpperCase()));
+  }
+  return { nama_dosen: await namaDosen() };
+}
+
+async function dosen(args: any) {
+  await cekPin(args?.pin);
+  const d = args?.data ?? {};
+  switch (args?.aksi) {
+    case "data": return await aksiData();
+    case "simpanKuis": return await simpanKuis(d);
+    case "soal": return await aksiSoal(d);
+    case "status": return await aksiStatus(d);
+    case "hapusKuis": return await aksiHapus(d);
+    case "hasil": return await aksiHasil(d);
+    case "analisis": return await aksiAnalisis(d);
+    case "pantau": return await aksiPantau();
+    case "reset": return await aksiReset(d);
+    case "rekap": return await aksiRekap();
+    case "pengaturan": return await aksiPengaturan(d);
+  }
+  gagal("Aksi tidak dikenal.");
+}
+
+// =====================================================================
+//  HTTP
+// =====================================================================
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+async function tangani(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ err: "Gunakan metode POST." });
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ err: "Permintaan tidak valid." });
+  }
+  const args = body?.args ?? {};
+  try {
+    let hasil: unknown;
+    switch (body?.fn) {
+      case "info": hasil = await info(args); break;
+      case "mulai": hasil = await mulai(args); break;
+      case "kirim": hasil = await kirim(args); break;
+      case "dosen": hasil = await dosen(args); break;
+      default: gagal("Fungsi tidak dikenal.");
+    }
+    return json({ ok: hasil });
+  } catch (e) {
+    if (e instanceof Galat) return json({ err: e.message });
+    console.error("Kesalahan server:", e);
+    return json({ err: "Terjadi kesalahan pada server. Silakan coba lagi." });
+  }
+}
+
+Deno.serve(tangani);
