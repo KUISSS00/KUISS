@@ -20,7 +20,7 @@ const galatKonsol = [];
 function pantauKonsol(page, nama) {
   page.on("console", (m) => { if (m.type() === "error") galatKonsol.push(`[${nama}] ${m.text()}`); });
   page.on("pageerror", (e) => galatKonsol.push(`[${nama}] pageerror: ${e.message}`));
-  page.on("requestfailed", (r) => { if (!/favicon/.test(r.url())) galatKonsol.push(`[${nama}] requestfailed ${r.url()}`); });
+  page.on("requestfailed", (r) => { if (!/favicon|fonts\.(googleapis|gstatic)\.com/.test(r.url())) galatKonsol.push(`[${nama}] requestfailed ${r.url()}`); });
 }
 async function tanpaGeserHorizontal(page, label) {
   const r = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: window.innerWidth }));
