@@ -447,7 +447,6 @@ const inisial = (n) => String(n || "D").replace(/^(dr|prof|drs|ir|h)\.?\s+/i, ""
 const RE_ARAB = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s\d\u0660-\u0669().,:;!?\u060C\u061B\u061F-]*[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
 const arab = (h) => String(h).replace(RE_ARAB, (m) => `<span class="ar" dir="rtl" lang="ar">${m}</span>`);
 const tks = (v) => arab(esc(v));
-const TAMPIL = { segera: "Tampilkan langsung setelah mengirim", tutup: "Tampilkan setelah kuis ditutup", tidak: "Tidak ditampilkan (diumumkan dosen)" };
 const JENIS = { PG: "Pilihan Ganda", PGK: "Pilihan Ganda Kunci Ganda", BS: "Benar / Salah", IS: "Isian Singkat", ES: "Esai (dinilai manual)" };
 const bulat = (n, d = 2) => Math.round((Number(n) + Number.EPSILON) * 10 ** d) / 10 ** d;
 const lencanaTab = (n) => n ? `<span class="lencana ${n >= 3 ? "merah" : "emas"}" title="Meninggalkan halaman ujian ${n} kali">${n}×</span>` : `<span style="color:var(--abu2)">0</span>`;
@@ -657,7 +656,7 @@ const TUR = {
   ],
   kuis: [
     { el: '#utama [data-a="baru"]', judul: "Kelola kuis", isi: `<p>Semua kuis Anda ada di halaman ini. Tekan <b>Kuis Baru</b> untuk membuat kuis dari awal.</p>` },
-    { el: "#utama .kuis-baris", judul: "Satu baris = satu kuis", isi: `<p>Judul, status (Terbuka / Terjadwal / Berakhir / Ditutup), ID kuis, jumlah soal, durasi, jumlah peserta, pengaturan tampil nilai, serta waktu buka/tutup bila dijadwalkan.</p>` },
+    { el: "#utama .kuis-baris", judul: "Satu baris = satu kuis", isi: `<p>Judul, status (Terbuka / Terjadwal / Berakhir / Ditutup), ID kuis, jumlah soal, durasi, jumlah peserta, serta waktu buka/tutup bila dijadwalkan.</p>` },
     { el: "#utama .kuis-baris .aksi", judul: "Tombol tindakan", isi: `<ul><li><b>Buka / Tutup</b>: mengizinkan atau menghentikan pengerjaan.</li><li><b>Bagikan</b>: tautan, WhatsApp, dan file undangan.</li><li><b>Ubah</b>: membuka editor.</li><li><b>Salin</b>: duplikat kuis (misalnya untuk kelas lain).</li><li><b>Hasil</b>: nilai kuis ini.</li><li><b>Hapus</b>: menghapus kuis beserta semua jawaban. Anda harus mengetik <b>HAPUS</b> untuk memastikan.</li></ul>` },
     { el: "#utama .kuis-baris [data-bagi]", judul: "Membagikan kuis", isi: `<p>Jendela Bagikan berisi tautan khusus kuis ini, tombol <b>Salin</b>, <b>Kirim lewat WhatsApp</b>, dan <b>Unduh undangan (HTML)</b>. Mahasiswa yang membuka tautan langsung diarahkan ke kuis ini.</p><div class="tur-cat">Pastikan kuis berstatus Terbuka atau Terjadwal sebelum dibagikan.</div>` },
     { el: '#utama [data-a="baru"]', judul: "Tips", isi: `<p>Sebelum ujian sungguhan, coba kerjakan sendiri dengan NIM percobaan, lalu hapus hasilnya dengan <b>Reset</b> di halaman Hasil.</p>` },
@@ -667,7 +666,6 @@ const TUR = {
     { el: () => $("#edJudul")?.closest(".kartu"), judul: "Informasi kuis", isi: `<p><b>Judul</b> tampil di daftar kuis mahasiswa. <b>Deskripsi / petunjuk</b> (opsional) tampil di atas soal, misalnya "Kerjakan tanpa membuka buku".</p>` },
     { el: "#utama .tiga", judul: "Durasi & jadwal", isi: `<ul><li><b>Durasi</b>: waktu untuk tiap mahasiswa, dihitung oleh server sejak ia menekan Mulai. Mengubah jam di HP tidak berpengaruh.</li><li><b>Waktu buka</b> (opsional): kuis terbuka sendiri pada waktu itu.</li><li><b>Waktu tutup</b> (opsional): kuis tertutup sendiri. Sisa waktu mahasiswa tidak melewati waktu tutup.</li></ul>` },
     { el: '[data-tur="ed-buka"]', judul: "Kuis dibuka & acak soal", isi: `<ul><li><b>Kuis dibuka</b>: centang agar mahasiswa bisa mengerjakan. Tanpa centang, kuis tersimpan tertutup.</li><li><b>Acak urutan soal</b>: setiap mahasiswa mendapat urutan soal berbeda.</li></ul><p>Urutan pilihan jawaban PG/PGK selalu diacak per mahasiswa.</p>` },
-    { el: "#edTampil", judul: "Kapan nilai terlihat", isi: `<ul><li><b>Langsung setelah mengirim</b>: mahasiswa melihat nilai seketika.</li><li><b>Setelah kuis ditutup</b>: nilai baru terlihat saat kuis ditutup.</li><li><b>Tidak ditampilkan</b>: nilai diumumkan sendiri oleh dosen.</li></ul><p>Kunci jawaban tidak pernah ditampilkan ke mahasiswa.</p>` },
     { el: "#se-0 .se-kepala", judul: "Kepala soal", isi: `<p>Nomor soal, <b>jenis soal</b>, dan <b>bobot</b> (nilai soal ini dibanding soal lain). Ikon di kanan: naikkan, turunkan, gandakan, dan hapus soal.</p><ul><li><b>Pilihan Ganda</b>: satu kunci.</li><li><b>Kunci Ganda</b>: beberapa kunci, nilai penuh bila semua tepat.</li><li><b>Benar / Salah</b>.</li><li><b>Isian Singkat</b>: dinilai otomatis.</li><li><b>Esai</b>: dinilai manual oleh dosen.</li></ul>` },
     { el: '#se-0 [data-f="teks"]', judul: "Teks pertanyaan", isi: `<p>Tulis pertanyaan di sini. Teks Arab otomatis ditampilkan kanan-ke-kiri dengan huruf Arab yang jelas, jadi ayat dan hadis bisa ditempel langsung.</p>` },
     { el: '#se-0 [data-a="gambar"]', judul: "Gambar soal", isi: `<p>Tambahkan diagram, kaligrafi, atau tabel (PNG, JPG, WebP, GIF). Gambar besar diperkecil otomatis sebelum diunggah. Mahasiswa bisa mengetuk gambar untuk memperbesar.</p>` },
@@ -705,7 +703,7 @@ BOBOT: 2</pre><ul><li><code>ANSWER: A, B</code> → kunci ganda.</li><li><code>A
     { el: '[data-tur="j-nav"]', judul: "Rincian jawaban", isi: `<p><b>Tabel nilai</b> kembali ke daftar. <b>Sebelumnya / Berikutnya</b> berpindah ke mahasiswa lain tanpa kembali ke tabel. Tanda • berarti mahasiswa berikutnya masih punya esai yang belum dinilai.</p>` },
     { el: "#hIsi .jw-kepala", judul: "Identitas & nilai", isi: `<p>Nama, NIM, waktu kirim, skor, dan jumlah pindah tab mahasiswa ini. Skor diperbarui seketika setiap kali Anda menilai atau mengoreksi.</p>` },
     { el: "#hIsi .butir", judul: "Warna tiap soal", isi: `<ul><li><b>Hijau</b>: benar.</li><li><b>Merah</b>: salah.</li><li><b>Kuning</b>: esai belum dinilai.</li><li><b>Biru</b>: esai mendapat sebagian nilai.</li></ul><p>Pada pilihan ganda, <b>Kunci</b> menandai jawaban benar dan <b>Dipilih</b> menandai pilihan mahasiswa.</p>` },
-    { el: () => $("#hIsi [data-poin]")?.closest(".jw-isi"), judul: "Menilai esai", isi: `<p>Baca jawaban dan pedoman penilaian, lalu isi nilai dari 0 sampai bobot soal (boleh 0,5). Tekan <b>Simpan nilai</b> atau Enter. <b>Kosongkan</b> mengembalikan status "belum dinilai".</p><p>Selama esai belum dinilai, mahasiswa melihat nilai sementara.</p>` },
+    { el: () => $("#hIsi [data-poin]")?.closest(".jw-isi"), judul: "Menilai esai", isi: `<p>Baca jawaban dan pedoman penilaian, lalu isi nilai dari 0 sampai bobot soal (boleh 0,5). Tekan <b>Simpan nilai</b> atau Enter. <b>Kosongkan</b> mengembalikan status "belum dinilai".</p><p>Nilai hanya terlihat oleh Anda. Mahasiswa tidak melihat nilainya.</p>` },
     { el: "#hIsi [data-koreksi]", judul: "Koreksi manual", isi: `<p><b>Anggap benar</b> / <b>Anggap salah</b> mengubah penilaian otomatis untuk mahasiswa ini saja. <b>Kembalikan penilaian otomatis</b> membatalkan koreksi.</p>` },
     { el: "#hIsi [data-tkunci]", judul: "Terima jawaban isian untuk semua", isi: `<p>Jika jawaban isian mahasiswa ternyata benar (misalnya ejaan lain), tombol ini menambahkannya ke kunci dan <b>menilai ulang semua mahasiswa</b> pada kuis ini.</p>` },
   ],
@@ -971,7 +969,7 @@ async function halKuis(opsi = {}) {
     <section class="kartu">${k.length ? k.map((x) => `
       <div class="kuis-baris"><div>
         <h3>${esc(x.judul)}</h3>
-        <div class="meta">${lencanaStatus(x.status)}<span class="lencana abu">ID ${esc(x.id)}</span>${x.tampil_nilai && x.tampil_nilai !== "segera" ? `<span class="lencana biru">Nilai ${x.tampil_nilai === "tutup" ? "tampil setelah ditutup" : "disembunyikan"}</span>` : ""}<span>${x.jumlah_soal} soal · ${x.durasi_menit} menit · ${x.peserta} peserta${x.rata !== null ? ` · rata-rata ${angka(x.rata)}` : ""}</span></div>
+        <div class="meta">${lencanaStatus(x.status)}<span class="lencana abu">ID ${esc(x.id)}</span><span>${x.jumlah_soal} soal · ${x.durasi_menit} menit · ${x.peserta} peserta${x.rata !== null ? ` · rata-rata ${angka(x.rata)}` : ""}</span></div>
         ${x.buka || x.tutup ? `<div class="meta">${x.buka ? `Buka: ${fmtWaktu(x.buka)}` : ""}${x.buka && x.tutup ? " · " : ""}${x.tutup ? `Tutup: ${fmtWaktu(x.tutup)}` : ""}</div>` : ""}
       </div>
       <div class="aksi">
@@ -1078,7 +1076,7 @@ function htmlSoalEd(s, i) {
   } else if (s.jenis === "ES") {
     badan = `<label class="label">Pedoman penilaian / kunci uraian (hanya terlihat oleh dosen, opsional)</label>
       <textarea class="input" data-f="kunciES" rows="2" maxlength="5000" placeholder="Contoh: menyebut 5 syarat hadis sahih (masing-masing 1 poin)">${esc(typeof s.kunci === "string" ? s.kunci : "")}</textarea>
-      <div class="petunjuk-kunci">Jawaban esai dinilai manual di menu <b>Hasil → Jawaban</b>. Sebelum dinilai, nilai mahasiswa bersifat sementara.</div>`;
+      <div class="petunjuk-kunci">Jawaban esai dinilai manual di menu <b>Hasil → Jawaban</b>. Sebelum dinilai, nilai mahasiswa di tabel Hasil bersifat sementara.</div>`;
   } else {
     badan = `<label class="label">Jawaban yang diterima (pisahkan dengan titik koma ;)</label>
       <input class="input" data-f="kunciIS" value="${esc(s.kunci)}" placeholder="Contoh: Al-Qur'an; Alquran; Al Quran" maxlength="2000">
@@ -1123,11 +1121,7 @@ function renderEditor() {
         <label class="cek"><input type="checkbox" data-m="aktif" ${ED.aktif ? "checked" : ""}> Kuis dibuka (mahasiswa dapat mengerjakan)</label>
         <label class="cek"><input type="checkbox" data-m="acak_soal" ${ED.acak_soal ? "checked" : ""}> Acak urutan soal</label>
       </div>
-      <label class="label" for="edTampil">Nilai untuk mahasiswa</label>
-      <select class="input" id="edTampil" data-m="tampil_nilai" style="max-width:460px">
-        ${Object.entries(TAMPIL).map(([k, v]) => `<option value="${k}" ${(ED.tampil_nilai || "segera") === k ? "selected" : ""}>${v}</option>`).join("")}
-      </select>
-      <p class="petunjuk-kunci">Pilihan jawaban PG/PGK selalu diacak untuk tiap mahasiswa. Jika waktu tutup diisi, sisa waktu mahasiswa tidak melewati waktu tutup.</p>
+      <p class="petunjuk-kunci">Pilihan jawaban PG/PGK selalu diacak untuk tiap mahasiswa. Jika waktu tutup diisi, sisa waktu mahasiswa tidak melewati waktu tutup. Mahasiswa tidak melihat nilainya; setelah mengirim mereka hanya melihat pesan <b>Jawaban Anda telah terkirim</b>.</p>
     </section>
     <section class="kartu">
       <div class="baris-tombol"><h2 style="flex:1;margin:0">Soal (<span id="edJml">${ED.soal.length}</span>) · total bobot <span id="edBobot">${angka(ED.soal.reduce((a, s) => a + (Number(s.bobot) || 0), 0))}</span></h2>

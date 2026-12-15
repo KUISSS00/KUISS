@@ -198,13 +198,6 @@ function ringkasKuis(k: any, jumlahSoal: number) {
     status: statusKuis(k),
   };
 }
-/** Apakah mahasiswa boleh melihat nilainya sekarang (pengaturan per kuis). */
-function bolehLihatNilai(k: any): boolean {
-  const t = k?.tampil_nilai ?? "segera";
-  if (t === "segera") return true;
-  if (t === "tutup") return ["nonaktif", "berakhir"].includes(statusKuis(k));
-  return false;
-}
 async function hitungSoal(ids: string[]): Promise<Record<string, number>> {
   const n: Record<string, number> = {};
   if (!ids.length) return n;
@@ -470,34 +463,18 @@ async function pembahasanUntuk(log: any, k: any): Promise<any[] | null> {
   }));
 }
 
+/**
+ * Yang diterima mahasiswa setelah mengirim: hanya konfirmasi "jawaban terkirim"
+ * (dan pembahasan bila kuis sudah ditutup). Nilai, jumlah benar, dan poin TIDAK
+ * PERNAH dikirim ke mahasiswa; nilai hanya terlihat oleh dosen.
+ */
 async function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
-  const pembahasan = await pembahasanUntuk(log, k);
-  if (!bolehLihatNilai(k)) {
-    return {
-      pembahasan,
-      judul: k?.judul ?? "",
-      nama: log.nama,
-      nim: log.nim,
-      waktu_kirim: log.waktu_kirim,
-      sudah_ada: sudahAda,
-      tampil: false,
-      pesan: (k?.tampil_nilai ?? "") === "tutup"
-        ? "Nilai dapat dilihat setelah kuis ditutup. Buka kembali tautan kuis ini lalu masukkan nama dan NIM yang sama."
-        : "Nilai akan diumumkan langsung oleh dosen.",
-    };
-  }
   return {
-    tampil: true,
-    pembahasan,
-    esai_menunggu: hitungMenunggu(log.detail),
+    tampil: false,
+    pembahasan: await pembahasanUntuk(log, k),
     judul: k?.judul ?? "",
     nama: log.nama,
     nim: log.nim,
-    skor: Number(log.skor),
-    benar: log.benar,
-    jumlah: log.jumlah,
-    poin: Number(log.poin),
-    poin_maks: Number(log.poin_maks),
     waktu_kirim: log.waktu_kirim,
     sudah_ada: sudahAda,
   };
@@ -588,7 +565,7 @@ async function kirim(args: any) {
   return hasilUntukMahasiswa(data, k, false);
 }
 
-/** Mahasiswa yang sudah mengirim dapat melihat kembali hasilnya (sesuai pengaturan tampil nilai). */
+/** Mahasiswa yang sudah mengirim dapat membuka lagi konfirmasi kirim (dan pembahasan setelah kuis ditutup). Tanpa nilai. */
 async function nilaiSaya(args: any) {
   const nim = normNim(args?.nim);
   const kuisId = normKuisId(args?.kuis);
@@ -597,7 +574,7 @@ async function nilaiSaya(args: any) {
   const log = await q(db().from("log_jawaban").select("*").eq("kuis_id", k.id).eq("nim", nim).maybeSingle());
   if (!log) gagal("Belum ada jawaban terkirim untuk NIM ini.");
   if (normNama(log.nama) !== normNama(args?.nama)) {
-    gagal(`NIM ${nim} sudah mengerjakan kuis ini. Untuk melihat nilai, tulis nama persis sama seperti saat mengerjakan.`);
+    gagal(`NIM ${nim} sudah mengerjakan kuis ini. Untuk membuka hasil kiriman, tulis nama persis sama seperti saat mengerjakan.`);
   }
   return hasilUntukMahasiswa(log, k, true);
 }

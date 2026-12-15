@@ -229,21 +229,6 @@ body.kerja .kepala{position:relative}
 .hasil .pita-atas h2{color:#fff;margin:6px 0 2px;font-size:21px}
 .hasil .pita-atas div{color:#d1fae5;font-size:14px}
 .hasil .isi{padding:8px 24px 26px}
-.cincin{position:relative;width:200px;height:200px;margin:18px auto 6px}
-.cincin svg{transform:rotate(-90deg)}
-.cincin circle{fill:none;stroke-width:14}
-.cincin .bg{stroke:#e7efeb}
-.cincin .fg{stroke:url(#gradCincin);stroke-linecap:round;stroke-dasharray:502.65;stroke-dashoffset:502.65;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)}
-.cincin .angka{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
-.cincin .angka b{font-size:50px;font-weight:800;color:var(--tinta);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.cincin .angka span{color:var(--abu);font-size:13px}
-.statistik{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
-.statistik div{background:#f4f7f5;border:1px solid var(--garis);border-radius:14px;padding:12px 6px}
-.statistik b{display:block;font-size:20px;font-weight:800;color:var(--tinta)}
-.statistik span{font-size:12px;color:var(--abu)}
-.pujian{font-size:18px;font-weight:800;color:var(--z7);margin:4px 0}
-.bintang{position:absolute;width:10px;height:10px;border-radius:2px;opacity:0;animation:bintang 1.6s ease-out forwards}
-@keyframes bintang{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(240deg)}}
 
 /* ---------- loading, modal, toast ---------- */
 .muat{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(3,43,33,.4);opacity:0;pointer-events:none;transition:opacity .15s}
@@ -347,7 +332,6 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
 .bhs .ul{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#422006}
 .bhs .ul small{color:var(--emas7)}
 .bhs .gambar-soal{margin:12px 0 0}
-.catatan-esai{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13.5px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -383,7 +367,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
       <div class="fakta">
         <span><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Waktu dihitung server</span>
         <span><svg class="ik" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Jawaban tersimpan otomatis</span>
-        <span><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Nilai langsung keluar</span>
+        <span><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Dinilai oleh dosen</span>
       </div>
     </div>
     <span class="keterangan">Gedung Pendidikan Terintegrasi</span>
@@ -441,9 +425,9 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
             <li><span>PGK</span><span><b>Pilih semua yang benar.</b> Bisa lebih dari satu; nilai penuh bila semua tepat.</span></li>
             <li><span>B/S</span><span><b>Benar atau salah.</b> Tentukan apakah pernyataan itu benar.</span></li>
             <li><span>Isian</span><span><b>Isian singkat.</b> Ketik jawaban singkat; huruf besar/kecil tidak berpengaruh.</span></li>
-            <li><span>Esai</span><span><b>Uraian.</b> Dinilai oleh dosen, jadi nilai awal Anda bisa berstatus sementara.</span></li>
+            <li><span>Esai</span><span><b>Uraian.</b> Tulis jawaban Anda di kotak yang tersedia.</span></li>
           </ul>
-          <p style="margin:14px 0 0;font-size:13px;color:var(--abu)">Setelah kuis ditutup, Anda dapat membuka tautan kuis lagi untuk melihat nilai dan pembahasan (bila disediakan dosen).</p>
+          <p style="margin:14px 0 0;font-size:13px;color:var(--abu)">Setelah mengirim, Anda akan melihat pesan <b>Jawaban Anda telah terkirim</b>. Nilai diumumkan oleh dosen. Setelah kuis ditutup, pembahasan soal (bila disediakan dosen) dapat dibaca lewat tautan kuis yang sama.</p>
         </section>
         <figure class="foto lebar">
           <img src="gambar/kampus-hijau.jpg" alt="Foto udara lingkungan kampus hijau STAIN Teungku Dirundeng Meulaboh" loading="lazy">
@@ -497,26 +481,11 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
 <!-- ================= HASIL ================= -->
 <main id="vHasil" class="hasil-wadah" hidden>
   <section class="kartu hasil muncul">
-    <div class="pita-atas"><small>Hasil Kuis</small><h2 id="hJudul">Hasil Kuis</h2><div id="hIdentitas"></div></div>
+    <div class="pita-atas"><small>Kuis selesai</small><h2 id="hJudul">Kuis</h2><div id="hIdentitas"></div></div>
     <div class="isi">
-      <div class="terkirim" id="hTerkirim" hidden>
+      <div class="terkirim" id="hTerkirim">
         <div class="cek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
-        <b>Jawaban Anda sudah terkirim</b><p id="hPesan"></p>
-      </div>
-      <div class="cincin" id="hCincin">
-        <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
-          <defs><linearGradient id="gradCincin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs>
-          <circle class="bg" cx="100" cy="100" r="80"/>
-          <circle class="fg" id="hBusur" cx="100" cy="100" r="80"/>
-        </svg>
-        <div class="angka"><b id="hSkor">0</b><span>dari 100</span></div>
-      </div>
-      <div class="pujian" id="hPujian"></div>
-      <div class="catatan-esai" id="hEsai" hidden></div>
-      <div class="statistik">
-        <div><b id="hBenar">0</b><span>Soal benar</span></div>
-        <div><b id="hJumlah">0</b><span>Jumlah soal</span></div>
-        <div><b id="hPoin">0</b><span>Poin</span></div>
+        <b>Jawaban Anda telah terkirim</b>
       </div>
       <p style="font-size:13px;color:var(--abu);margin:0 0 16px" id="hWaktu"></p>
       <button class="tombol lebar" id="btnKembali">Kembali ke Beranda</button>
@@ -629,7 +598,7 @@ function kartuKuis(k, i) {
       ${k.tutup ? `<span class="lencana abu">Tutup ${esc(fmtWaktu(k.tutup))}</span>` : ""}</div>
     ${st === "terbuka" ? `<button class="tombol lebar" data-mulai="${esc(k.id)}">Mulai Kuis</button>`
       : st === "belum" ? `<button class="tombol garis lebar" disabled>Belum dapat dikerjakan</button>`
-      : `<button class="tombol garis lebar" data-nilai="${esc(k.id)}">Lihat nilai &amp; pembahasan</button>`}
+      : `<button class="tombol garis lebar" data-nilai="${esc(k.id)}">Lihat pembahasan</button>`}
   </article>`;
 }
 function tampilDaftar() {
@@ -979,34 +948,14 @@ function selesaiKirim(h) {
   $("#btnKirim").disabled = false; $("#hpBerikut").disabled = false;
   tampilHasil(h);
 }
+/** Setelah mengirim, mahasiswa hanya melihat konfirmasi "Jawaban Anda telah terkirim" (nilai tidak ditampilkan). */
 function tampilHasil(h) {
   $("#vKerja").hidden = true; $("#vAwal").hidden = true; $("#vHasil").hidden = false; $("#latarFoto").hidden = false; document.body.classList.remove("kerja");
   window.scrollTo(0, 0);
-  $("#hJudul").textContent = h.judul || "Hasil Kuis";
-  const tampil = h.tampil !== false;
-  $("#hTerkirim").hidden = tampil; $("#hCincin").hidden = !tampil; $("#hPujian").hidden = !tampil; $(".hasil .statistik").hidden = !tampil;
-  const nEsai = tampil ? Number(h.esai_menunggu) || 0 : 0;
-  $("#hEsai").hidden = !nEsai;
-  $("#hEsai").innerHTML = nEsai ? `<b>Nilai sementara.</b> ${nEsai} soal esai belum dinilai dosen. Buka kembali tautan kuis ini nanti untuk melihat nilai akhir.` : "";
-  tampilPembahasan(h.pembahasan);
-  if (!tampil) {
-    $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`; $("#hPesan").textContent = h.pesan || "";
-    $("#hWaktu").textContent = (h.sudah_ada ? "Jawaban tercatat · " : "Terkirim · ") + fmtWaktu(h.waktu_kirim);
-    return;
-  }
+  $("#hJudul").textContent = h.judul || "Kuis";
   $("#hIdentitas").textContent = `${h.nama} · ${h.nim}`;
-  $("#hBenar").textContent = h.benar; $("#hJumlah").textContent = h.jumlah;
-  $("#hPoin").textContent = `${angka(h.poin)}/${angka(h.poin_maks)}`;
-  $("#hWaktu").textContent = (h.sudah_ada ? "Jawaban sudah tercatat sebelumnya · " : "Terkirim · ") + fmtWaktu(h.waktu_kirim);
-  const skor = Number(h.skor) || 0;
-  $("#hPujian").textContent = skor >= 85 ? "Luar biasa! Pertahankan." : skor >= 70 ? "Bagus! Terus tingkatkan." : skor >= 55 ? "Cukup baik, ayo belajar lagi." : "Tetap semangat belajar!";
-  const busur = $("#hBusur"), keliling = 2 * Math.PI * 80;
-  busur.style.transition = "none"; busur.style.strokeDashoffset = keliling;
-  busur.getBoundingClientRect();
-  requestAnimationFrame(() => { busur.style.transition = ""; busur.style.strokeDashoffset = keliling * (1 - skor / 100); });
-  const t0 = performance.now(), el = $("#hSkor");
-  (function naik(t) { const p = Math.min(1, (t - t0) / 1600), e = 1 - Math.pow(1 - p, 3); el.textContent = angka(Math.round(skor * e * 100) / 100); if (p < 1) requestAnimationFrame(naik); })(t0);
-  if (skor >= 80) taburBintang();
+  $("#hWaktu").textContent = (h.sudah_ada ? "Tercatat · " : "Terkirim · ") + fmtWaktu(h.waktu_kirim);
+  tampilPembahasan(h.pembahasan);
 }
 function tampilPembahasan(daftar) {
   const el = $("#hBahas");
@@ -1017,15 +966,6 @@ function tampilPembahasan(daftar) {
       ${b.gambar ? htmlGambar(b.gambar, b.no) : ""}
       <div class="jw"><small>Jawaban Anda</small>${b.jawaban_anda ? tks(b.jawaban_anda) : `<i style="color:var(--abu)">Tidak dijawab</i>`}</div>
       <div class="ul"><small>Pembahasan</small>${b.pembahasan ? tks(b.pembahasan) : `<i>Tidak ada pembahasan untuk soal ini.</i>`}</div></article>`).join("");
-}
-function taburBintang() {
-  const wadah = $("#hCincin"), warna = ["#10b981", "#fbbf24", "#047857", "#f59e0b"];
-  for (let i = 0; i < 18; i++) {
-    const b = document.createElement("i"); b.className = "bintang";
-    const sudut = (i / 18) * Math.PI * 2, jarak = 110 + Math.random() * 40;
-    b.style.cssText = `left:95px;top:95px;background:${warna[i % 4]};--x:${Math.cos(sudut) * jarak}px;--y:${Math.sin(sudut) * jarak}px;animation-delay:${0.9 + Math.random() * 0.3}s`;
-    wadah.appendChild(b); setTimeout(() => b.remove(), 3000);
-  }
 }
 $("#btnKirim").onclick = () => kirimJawaban(false);
 $("#btnKembali").onclick = () => {
@@ -1072,12 +1012,12 @@ if (KONFIG_KOSONG) {
 /* =========================== TUR PANDUAN =========================== */
 const TUR_MHS = {
   awal: [
-    { judul: "Selamat datang", isi: `<p>Tur singkat ini menunjukkan cara mengikuti kuis dari awal sampai melihat nilai. Tekan <b>Lanjut</b>, atau <b>Lewati</b> bila sudah paham.</p>` },
+    { judul: "Selamat datang", isi: `<p>Tur singkat ini menunjukkan cara mengikuti kuis dari awal sampai jawaban terkirim. Tekan <b>Lanjut</b>, atau <b>Lewati</b> bila sudah paham.</p>` },
     { el: ".panel .identitas", judul: "1. Isi identitas", isi: `<p>Tulis <b>nama lengkap</b> dan <b>NIM</b> tanpa spasi. Data ini diingat di perangkat ini untuk kuis berikutnya.</p><div class="tur-cat">Satu NIM hanya bisa mengerjakan setiap kuis satu kali, jadi periksa lagi sebelum menekan Mulai.</div>` },
-    { el: "#daftarKuis", judul: "2. Pilih kuis", isi: `<p>Setiap kartu menampilkan status, durasi, dan jumlah soal. Tekan <b>Mulai Kuis</b> pada kuis yang <b>Terbuka</b>. Waktu langsung berjalan setelah Anda mengonfirmasi.</p><p>Kuis yang sudah ditutup menampilkan tombol <b>Lihat nilai &amp; pembahasan</b>.</p>` },
+    { el: "#daftarKuis", judul: "2. Pilih kuis", isi: `<p>Setiap kartu menampilkan status, durasi, dan jumlah soal. Tekan <b>Mulai Kuis</b> pada kuis yang <b>Terbuka</b>. Waktu langsung berjalan setelah Anda mengonfirmasi.</p><p>Kuis yang sudah ditutup menampilkan tombol <b>Lihat pembahasan</b>.</p>` },
     { el: "#pitaLanjut .pita", judul: "Lanjutkan kuis", isi: `<p>Anda punya kuis yang belum dikirim di perangkat ini. Tekan tombolnya untuk melanjutkan dengan jawaban yang tersimpan.</p>` },
     { el: ".cara-grid", judul: "3. Cara mengerjakan", isi: `<ul><li>Jawaban <b>tersimpan otomatis</b>. Jika halaman tertutup, buka lagi tautan yang sama dengan nama dan NIM yang sama.</li><li>Keluar dari halaman ujian (membuka aplikasi atau tab lain) <b>dicatat</b> dan terlihat oleh dosen.</li><li>Jika waktu habis, jawaban <b>terkirim otomatis</b>.</li></ul>` },
-    { el: ".jenis-j", judul: "4. Jenis soal", isi: `<p>Ada lima jenis soal: pilihan ganda, pilih semua yang benar, benar/salah, isian singkat, dan esai. Esai dinilai oleh dosen, jadi nilai awal Anda bisa berstatus sementara.</p>` },
+    { el: ".jenis-j", judul: "4. Jenis soal", isi: `<p>Ada lima jenis soal: pilihan ganda, pilih semua yang benar, benar/salah, isian singkat, dan esai. Setelah mengirim, Anda melihat pesan "Jawaban Anda telah terkirim"; nilai diumumkan oleh dosen.</p>` },
     { el: "#tBantuM", judul: "Ulangi panduan", isi: `<p>Tekan tombol ini kapan saja untuk melihat panduan lagi. Saat mengerjakan kuis, ada tombol buku kecil di sebelah timer.</p>` },
   ],
   kerja: [

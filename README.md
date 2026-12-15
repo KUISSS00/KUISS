@@ -167,16 +167,18 @@ nama yang sama (`logo.png`, `gedung-stain.jpg`, `tempat-belajar.jpg`, `kampus-hi
 **Mahasiswa:** nama + NIM (tanpa kode pribadi), pilih kuis atau buka lewat tautan `?kuis=ID`,
 timer di server (toleransi kirim 90 detik), jawaban tersimpan otomatis di perangkat dan terkirim
 otomatis saat waktu habis, sesi dapat dilanjutkan setelah halaman tertutup (nama/NIM sama),
-pilihan PG/PGK diacak, skor dengan cincin animasi, latar foto kampus samar saat mengerjakan.
+pilihan PG/PGK diacak, latar foto kampus samar saat mengerjakan.
 Sebelum mengirim, nomor soal yang belum dijawab ditampilkan dan bisa diketuk. Teks Arab otomatis
-ditampilkan kanan-ke-kiri dengan huruf Arab yang jelas. Mahasiswa yang sudah mengirim dapat
-membuka tautan lagi (nama + NIM sama) untuk melihat hasilnya sesuai pengaturan tampil nilai.
+ditampilkan kanan-ke-kiri dengan huruf Arab yang jelas. **Mahasiswa tidak pernah melihat
+nilainya**: setelah mengirim hanya muncul "Jawaban Anda telah terkirim" (server tidak mengirim skor,
+jumlah benar, maupun poin). Nilai hanya terlihat di panel dosen. Setelah kuis ditutup, mahasiswa
+dapat membuka tautan lagi (nama + NIM sama) untuk membaca pembahasan.
 Satu NIM hanya sekali per kuis (dijaga constraint unik di database).
 
 **Jenis soal:** PG (pilihan ganda), PGK (kunci ganda, nilai penuh bila semua tepat), BS
 (benar/salah), IS (isian singkat; jawaban diterima dipisah `;`, tidak peka huruf besar/kecil
 dan titik akhir), ES (esai; dinilai manual oleh dosen di layar rincian jawaban, 0 sampai bobot
-soal; selama belum dinilai mahasiswa melihat "nilai sementara"). Bobot per soal. Setiap soal
+soal; selama belum dinilai, nilainya di panel dosen ditandai "sementara"). Bobot per soal. Setiap soal
 boleh diberi **gambar** (diagram, kaligrafi, tabel; PNG/JPG/WebP/GIF, otomatis diperkecil) dan
 **pembahasan** yang tampil untuk mahasiswa setelah kuis ditutup (tanpa kunci jawaban).
 
@@ -202,7 +204,7 @@ draf otomatis, salin, buka/tutup, jadwal buka/tutup, hapus, Bagikan: tautan + Wh
 HTML undangan), Hasil (per kuis, cari/urutkan, reset mahasiswa, CSV), analisis butir soal (tingkat
 kesukaran, daya beda, sebaran jawaban), Rekap (pilih kuis, bobot per kuis, opsi "tidak ikut dihitung
 nol", poin per kuis, nilai akhir, CSV aman dari formula injection, lembar nilai siap cetak),
-pengaturan tampil nilai per kuis (langsung / setelah kuis ditutup / tidak ditampilkan), rincian
+rincian
 jawaban tiap mahasiswa beserta kunci, koreksi manual per soal ("anggap benar/salah") dan "terima
 jawaban isian ini untuk semua" (kunci ditambah, semua dinilai ulang), Pengaturan (nama dosen,
 ganti PIN, cadangan & impor). Jika kuis sudah ada pesertanya, teks/kunci/bobot boleh

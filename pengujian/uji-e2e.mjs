@@ -14,6 +14,13 @@ const lulus = (m) => console.log(`  ✓ ${++n}. ${m}`);
 function cek(kondisi, m) { if (!kondisi) { gagal++; console.log(`  ✗ ${m}`); throw new Error(m); } lulus(m); }
 const uji = (b) => fetch(BASE + "/__uji/" + b).then((r) => r.json());
 const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Nilai tersimpan di server (hanya dosen yang melihatnya). */
+const skorLog = async (kuis, nim) => Number((await uji("data")).log_jawaban.find((l) => l.kuis_id === kuis && l.nim === nim)?.skor);
+/** Layar mahasiswa setelah mengirim: hanya "Jawaban Anda telah terkirim", tanpa angka nilai. */
+const hanyaTerkirim = async (pg) => {
+  const t = await pg.textContent("#vHasil .hasil");
+  return t.includes("Jawaban Anda telah terkirim") && !/dari 100|Soal benar|Poin|Nilai sementara/i.test(t) && await pg.locator("#hSkor, #hCincin").count() === 0;
+};
 
 await uji("awal");
 const browser = await chromium.launch();
@@ -170,18 +177,17 @@ await ss(m, "06-mhs-mengerjakan-laptop");
 await m.click("#btnKirim");
 await m.click('.modal [data-v="1"]');
 await m.waitForSelector("#vHasil:not([hidden])");
-await jeda(1900);
-cek((await m.textContent("#hSkor")) === "100", "skor 100 tampil dengan cincin animasi");
-const offset = await m.evaluate(() => getComputedStyle(document.querySelector("#hBusur")).strokeDashoffset);
-cek(parseFloat(offset) < 1, "cincin penuh untuk skor 100");
+await jeda(600);
+cek(await hanyaTerkirim(m), "setelah kirim: mahasiswa hanya melihat \"Jawaban Anda telah terkirim\" (tanpa nilai)");
+cek(await skorLog(KID, "2301010001") === 100, "nilai 100 tetap tersimpan di server untuk dosen");
 await ss(m, "07-mhs-hasil-laptop");
 // tidak bisa mengulang
 await m.click("#btnKembali");
 await m.click(`[data-mulai="${KID}"]`);
 await m.click('.modal [data-v="1"]');
 await m.waitForFunction(() => document.querySelector("#toast").textContent.includes("sudah mengerjakan"));
-await m.waitForSelector("#vHasil:not([hidden])"); await jeda(1900);
-cek((await m.textContent("#hSkor")) === "100" && await m.isHidden("#vKerja"), "NIM yang sama tidak bisa mengulang, hasil tercatat ditampilkan");
+await m.waitForSelector("#vHasil:not([hidden])"); await jeda(600);
+cek(await hanyaTerkirim(m) && await m.isHidden("#vKerja"), "NIM yang sama tidak bisa mengulang, konfirmasi terkirim ditampilkan");
 
 // ====================== MAHASISWA (HP 390px) ======================
 const ctxH = await browser.newContext({ ...devices["iPhone 13"] });
@@ -222,9 +228,9 @@ await fetch(`${BASE}/__uji/geser?nim=2301010002&detik=3`);
 await h.reload();
 await h.waitForSelector("#btnLanjut"); await h.tap("#btnLanjut");
 await h.waitForSelector("#vHasil:not([hidden])", { timeout: 15000 });
-await jeda(1800);
-const skorHp = await h.textContent("#hSkor");
-cek(skorHp === "0", "waktu habis → jawaban terkirim otomatis (skor " + skorHp + ")");
+await jeda(600);
+const skorHp = await skorLog(KID, "2301010002");
+cek(await hanyaTerkirim(h) && skorHp === 0, "waktu habis → jawaban terkirim otomatis, mahasiswa tidak melihat nilai (tersimpan " + skorHp + ")");
 await tanpaGeserHorizontal(h, "HP hasil");
 await ss(h, "10-mhs-hasil-hp");
 
@@ -409,8 +415,8 @@ const sisaSesudah = await m4.evaluate(() => sisaDetik());
 cek(sisaSesudah - sisaSebelum > 850, `mahasiswa menerima waktu tambahan tanpa muat ulang (+${sisaSesudah - sisaSebelum} dtk)`);
 await ss(m4, "20-mhs-esai-gambar");
 await m4.click("#btnKirim"); await m4.click('.modal [data-v="1"]');
-await m4.waitForSelector("#vHasil:not([hidden])"); await jeda(1900);
-cek((await m4.textContent("#hSkor")) === "20" && await m4.isVisible("#hEsai") && (await m4.textContent("#hEsai")).includes("1 soal esai"), "hasil: nilai sementara 20 karena esai belum dinilai");
+await m4.waitForSelector("#vHasil:not([hidden])"); await jeda(600);
+cek(await hanyaTerkirim(m4) && await skorLog(K3, "2301010004") === 20, "kirim dengan esai: mahasiswa hanya melihat konfirmasi; nilai sementara 20 hanya di server");
 
 await d.click('[data-hal="beranda"]'); await d.waitForSelector(".perhatian");
 cek((await d.textContent(".perhatian")).includes("1 jawaban esai"), "Beranda: kartu Perlu perhatian menampilkan esai yang menunggu");
@@ -433,7 +439,7 @@ await m4.waitForSelector(`[data-nilai="${K3}"]`); await m4.click(`[data-nilai="$
 await m4.waitForSelector("#hBahas:not([hidden]) .bhs"); await jeda(1900);
 const teksBahas = await m4.textContent("#hBahas");
 cek(teksBahas.includes("adalah alif") && teksBahas.includes("Sanadnya bersambung") && !teksBahas.includes("PEDOMAN"), "kuis ditutup → mahasiswa melihat pembahasan (tanpa kunci/pedoman)");
-cek((await m4.textContent("#hSkor")) === "80" && await m4.isHidden("#hEsai"), "nilai akhir 80 setelah esai dinilai");
+cek(await hanyaTerkirim(m4) && await skorLog(K3, "2301010004") === 80, "setelah kuis ditutup: pembahasan tampil, nilai (80) tetap tidak ditampilkan ke mahasiswa");
 await ss(m4, "23-mhs-pembahasan");
 await m4.close();
 
@@ -607,6 +613,8 @@ cek((await p.textContent("#pesanKonfig")).includes("config.js") && await p.isDis
 const cat = await uji("catatan");
 const bocor = cat.filter((c) => /"kunci"|Musthalah|"detail"|"jawaban"|PEDOMAN-RAHASIA/i.test(c.respons));
 cek(cat.length > 5 && bocor.length === 0, `kunci jawaban tidak pernah dikirim ke mahasiswa (${cat.length} respons diperiksa)`);
+const bocorNilai = cat.filter((c) => c.fn !== "masuk" /* login dosen */ && /"skor"|"poin"|"benar"|"poin_maks"|"esai_menunggu"/.test(c.respons));
+cek(bocorNilai.length === 0, `nilai tidak pernah dikirim ke mahasiswa (${cat.length} respons diperiksa)`);
 const galatNyata = galatKonsol.filter((g) => !/net::ERR_ABORTED.*download|blob:/.test(g));
 if (galatNyata.length) console.log(galatNyata.join("\n"));
 cek(galatNyata.length === 0, "tidak ada error konsol di semua halaman");

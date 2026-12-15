@@ -40,7 +40,7 @@ try {
   assert.ok(par.every((p) => p.j.ok?.sesi === m.sesi)); lulus("mulai paralel NIM sama → satu sesi (constraint)");
   const id = Object.fromEntries(m.soal.map((s) => [s.jenis, s.id]));
   const kir = await Promise.all([1, 2].map(() => ok("kirim", { sesi: m.sesi, token: m.token, jawaban: { [id.PG]: 1, [id.PGK]: [2, 0], [id.BS]: true, [id.IS]: "banda aceh." } })));
-  assert.ok(kir.every((k) => k.ok.skor === 100) && !/"kunci"|"detail"/.test(kir[0].t)); lulus("kirim paralel → skor 100, tanpa kunci di respons");
+  assert.ok(kir.every((k) => k.ok && k.ok.tampil === false && !("skor" in k.ok)) && !/"kunci"|"detail"|"skor"/.test(kir[0].t)); lulus("kirim paralel → terkirim, tanpa nilai & kunci di respons");
   const e = await api("mulai", { kuis: K, nama: "Mahasiswa Uji", nim }); assert.match(e.j.err, /sudah mengerjakan/); lulus("NIM tidak bisa mengulang");
   const h = await dosen("hasil", { id: K }); assert.equal(h.peserta.length, 1); lulus("hasil");
   const a = await dosen("analisis", { id: K }); assert.equal(a.soal.length, 4); lulus("analisis");
