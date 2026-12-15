@@ -143,6 +143,28 @@ h1,h2,h3{letter-spacing:-.015em}
 .langkah li i{font-style:normal;width:34px;height:34px;border-radius:10px;background:var(--z0);color:var(--z7);display:grid;place-items:center;font-weight:800}
 .langkah li b{display:block;color:var(--tinta);font-size:14.5px}
 
+
+/* ---------- cara mengerjakan ---------- */
+.cara{margin-top:28px}
+.cara .kepala-bag{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.cara h2{margin:6px 0 0;font-size:clamp(19px,2.4vw,23px);font-weight:800;color:var(--tinta)}
+.cara .kepala-bag p{margin:0;color:var(--abu);max-width:420px;font-size:13.5px}
+.cara-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.cara-k{position:relative;background:#fff;border:1px solid var(--garis);border-top:3px solid var(--emas);border-radius:16px;padding:16px;box-shadow:var(--bayang)}
+.cara-k .n{position:absolute;top:14px;right:14px;width:26px;height:26px;border-radius:50%;background:var(--z9);color:var(--emas);font-weight:800;font-size:12.5px;display:grid;place-items:center}
+.cara-k i{width:42px;height:42px;border-radius:12px;background:var(--z0);color:var(--z7);display:grid;place-items:center;margin-bottom:10px}
+.cara-k i svg{width:21px;height:21px}
+.cara-k.awas i{background:#fef3c7;color:var(--emas7)}
+.cara-k p b{color:var(--tinta)}
+.cara-k>b{display:block;color:var(--tinta);font-size:14.5px;line-height:1.35;padding-right:26px}
+.cara-k p{margin:5px 0 0;color:#46564f;font-size:13px;line-height:1.5}
+@media(max-width:980px){.cara-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.cara-grid{grid-template-columns:minmax(0,1fr);gap:10px}.cara-k{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;padding:14px}.cara-k i{margin:0;grid-row:span 2}}
+.jenis-j{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.jenis-j li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start;font-size:13.5px;color:#33433c}
+.jenis-j li span:first-child{background:var(--z0);color:var(--z7);border-radius:8px;text-align:center;font-weight:800;font-size:11.5px;padding:4px 0}
+.jenis-j li b{color:var(--tinta)}
+
 /* ---------- pengerjaan ---------- */
 .latar-foto{position:fixed;inset:0;z-index:-1;background:#f4f7f5 url(gambar/gedung-stain.jpg) center/cover no-repeat;opacity:.2;pointer-events:none}
 .batang{position:sticky;top:0;z-index:45;background:rgba(255,255,255,.97);border-bottom:1px solid var(--garis);box-shadow:0 8px 20px -14px rgba(3,43,33,.4)}
@@ -380,6 +402,19 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
     </div>
     <div id="pitaLanjut"></div>
 
+    <section class="cara" aria-labelledby="judulCara">
+      <div class="kepala-bag">
+        <div><span class="atasjudul">Sebelum mulai</span><h2 id="judulCara">Cara mengerjakan kuis</h2></div>
+        <p>Baca empat hal ini agar ujian Anda berjalan lancar.</p>
+      </div>
+      <div class="cara-grid">
+        <div class="cara-k"><span class="n">1</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><b>Isi nama dan NIM dengan benar</b><p>Satu NIM hanya bisa mengerjakan setiap kuis satu kali. Waktu mulai berjalan saat Anda menekan Mulai.</p></div>
+        <div class="cara-k"><span class="n">2</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></i><b>Jawaban tersimpan otomatis</b><p>Jika halaman tertutup atau internet putus, buka lagi tautan yang sama dengan nama dan NIM yang sama.</p></div>
+        <div class="cara-k awas"><span class="n">3</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="m9 9 6 4M15 9l-6 4"/></svg></i><b>Tetap di halaman ujian</b><p>Membuka aplikasi atau tab lain <b>dicatat</b> dan terlihat oleh dosen.</p></div>
+        <div class="cara-k"><span class="n">4</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><b>Terkirim otomatis saat waktu habis</b><p>Periksa nomor soal yang belum dijawab sebelum menekan Kirim. Waktu tidak dapat dijeda.</p></div>
+      </div>
+    </section>
+
     <section class="bagian">
       <div class="kepala-bag">
         <div><span class="atasjudul">Profil Kampus</span><h2>Belajar di lingkungan kampus yang hijau</h2></div>
@@ -392,13 +427,15 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
         </figure>
         <section class="kartu">
           <span class="atasjudul">Petunjuk</span>
-          <h2 style="margin-top:8px">Tata cara pengerjaan</h2>
-          <ol class="langkah">
-            <li><i>1</i><span><b>Waktu tidak dapat dijeda</b>Dihitung oleh server sejak Anda menekan Mulai.</span></li>
-            <li><i>2</i><span><b>Jawaban tersimpan otomatis</b>Jika halaman tertutup, buka lagi tautan yang sama dengan nama dan NIM yang sama.</span></li>
-            <li><i>3</i><span><b>Terkirim otomatis</b>Jawaban dikirim sendiri ketika waktu habis.</span></li>
-            <li><i>4</i><span><b>Koneksi stabil</b>Pastikan internet lancar saat mengirim jawaban.</span></li>
-          </ol>
+          <h2 style="margin-top:8px">Jenis soal &amp; cara menjawab</h2>
+          <ul class="jenis-j">
+            <li><span>PG</span><span><b>Pilihan ganda.</b> Ketuk satu jawaban yang paling benar.</span></li>
+            <li><span>PGK</span><span><b>Pilih semua yang benar.</b> Bisa lebih dari satu; nilai penuh bila semua tepat.</span></li>
+            <li><span>B/S</span><span><b>Benar atau salah.</b> Tentukan apakah pernyataan itu benar.</span></li>
+            <li><span>Isian</span><span><b>Isian singkat.</b> Ketik jawaban singkat; huruf besar/kecil tidak berpengaruh.</span></li>
+            <li><span>Esai</span><span><b>Uraian.</b> Dinilai oleh dosen, jadi nilai awal Anda bisa berstatus sementara.</span></li>
+          </ul>
+          <p style="margin:14px 0 0;font-size:13px;color:var(--abu)">Setelah kuis ditutup, Anda dapat membuka tautan kuis lagi untuk melihat nilai dan pembahasan (bila disediakan dosen).</p>
         </section>
         <figure class="foto lebar">
           <img src="gambar/kampus-hijau.jpg" alt="Foto udara lingkungan kampus hijau STAIN Teungku Dirundeng Meulaboh" loading="lazy">
@@ -628,7 +665,7 @@ async function mulaiKuis(kuisId, lanjutkan = false) {
       judul: "Mulai kuis?",
       isi: `<p style="margin:0 0 8px"><b>${esc(k ? k.judul : kuisId)}</b></p>
         <p style="margin:0;color:#334155">Nama: <b>${esc(id.nama)}</b><br>NIM: <b>${esc(id.nim)}</b><br>Durasi: <b>${k ? k.durasi_menit : "-"} menit</b></p>
-        <p style="font-size:13.5px;color:var(--abu)">Waktu berjalan di server sejak Anda menekan Mulai dan tidak dapat dijeda.</p>`,
+        <p style="font-size:13.5px;color:var(--abu)">Waktu berjalan di server sejak Anda menekan Mulai dan tidak dapat dijeda. Keluar dari halaman ujian akan dicatat.</p>`,
       ya: "Mulai Sekarang", tidak: "Batal" });
     if (!ok) return;
   }

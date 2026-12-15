@@ -120,6 +120,7 @@ const m = await ctxM.newPage(); pantauKonsol(m, "mhs-laptop");
 await m.goto(tautan);
 await m.waitForSelector(`[data-mulai="${KID}"]`);
 await ss(m, "05-mhs-beranda-laptop");
+cek(await m.locator(".cara-k").count() === 4 && await m.locator(".jenis-j li").count() === 5, "halaman mahasiswa: kartu cara mengerjakan (4) dan jenis soal (5)");
 const tinggiKepala = await m.evaluate(() => document.querySelector(".kepala").getBoundingClientRect().height);
 cek(Math.abs(tinggiKepala - 83) <= 4, `kepala halaman mahasiswa ringkas (~80px; ${tinggiKepala}px)`);
 await m.click(`[data-mulai="${KID}"]`);
@@ -464,6 +465,26 @@ await d.fill("#inPin", "Baru2026"); await d.click("#btnMasuk");
 await d.waitForSelector("#vApp:not([hidden]) #pNama");
 cek(true, "login dengan PIN baru");
 
+// ====================== DOSEN: panduan ======================
+cek(await d.isVisible('#nav [data-hal="panduan"]'), "menu Panduan ada di sidebar");
+await d.click("#tBantu");
+await d.waitForSelector("#pd-pengaturan details[open]");
+cek((await d.textContent("#tJudul")) === "Panduan" && await d.locator("#pd-pengaturan.sorot").count() === 1, "tombol Panduan di bilah atas → membuka kotak sesuai halaman (Pengaturan)");
+cek(await d.locator(".alur button").count() === 5 && await d.locator(".pd").count() >= 10 && await d.locator(".tj").count() >= 6, "panduan: bilah alur 5 langkah, kotak fitur, dan tanya jawab");
+await d.click('.alur [data-loncat="pd-pantau"]');
+await d.waitForSelector("#pd-pantau details[open]");
+cek(true, "langkah alur diketuk → kotak penjelasan terbuka");
+await d.fill("#pdCari", "esai");
+const terlihat = await d.locator(".pd:not([hidden]), .tj:not([hidden])").count();
+cek(terlihat >= 2 && terlihat < await d.locator(".pd, .tj").count() && await d.isHidden("#pdSampul"), `cari "esai" → hanya kotak yang cocok (${terlihat})`);
+await d.fill("#pdCari", "qwertyzz");
+cek(await d.isVisible("#pdKosong"), "cari tanpa hasil → pesan jelas");
+await d.fill("#pdCari", "");
+await ss(d, "24-dosen-panduan");
+await d.click('#pd-pantau [data-pdke="pantau"]');
+await d.waitForSelector("#pAktif");
+cek((await d.textContent("#tJudul")) === "Pantau Ujian", "tombol di kotak panduan membuka menu terkait");
+
 // ====================== DOSEN (HP 390px) ======================
 const ctxDH = await browser.newContext({ ...devices["iPhone 13"] });
 const dh = await ctxDH.newPage(); pantauKonsol(dh, "dosen-hp");
@@ -476,15 +497,16 @@ cek(await dh.isVisible('#sisi [data-hal="pantau"]') && await dh.isVisible("#sisi
 await ss(dh, "16-dosen-hp-menu-sidebar");
 await dh.touchscreen.tap(375, 420); await jeda(350);
 cek(await dh.locator("#sisi.buka").count() === 0, "HP dosen: ketuk di luar sidebar → menu tertutup");
-for (const hal of ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan"]) {
+for (const hal of ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan", "panduan"]) {
   await dh.tap("#menuHp"); await dh.waitForSelector("#sisi.buka"); await jeda(300);
   await dh.tap(`[data-hal="${hal}"]`);
   await dh.waitForFunction(() => !document.querySelector("#utama .kerangka"), null, { timeout: 8000 }).catch(() => {});
   await jeda(300);
   await tanpaGeserHorizontal(dh, "HP dosen " + hal);
-  if (hal === "kuis" || hal === "beranda") await ss(dh, "16-dosen-hp-" + hal);
+  if (hal === "kuis" || hal === "beranda" || hal === "panduan") await ss(dh, "16-dosen-hp-" + hal);
 }
-cek(await dh.locator("#sisi.buka").count() === 0 && (await dh.textContent("#tJudul")) === "Pengaturan", "HP dosen: pilih menu → sidebar menutup, judul halaman berganti");
+cek(await dh.isVisible("#tBantu"), "HP dosen: tombol Panduan tetap ada di bilah atas");
+cek(await dh.locator("#sisi.buka").count() === 0 && (await dh.textContent("#tJudul")) === "Panduan", "HP dosen: pilih menu → sidebar menutup, judul halaman berganti");
 await dh.tap("#menuHp"); await dh.waitForSelector("#sisi.buka"); await jeda(300);
 await dh.tap('[data-hal="kuis"]'); await dh.waitForSelector(`[data-ubah="${KID}"]`);
 await dh.tap(`[data-ubah="${KID}"]`); await dh.waitForSelector(".soal-ed"); await jeda(300);

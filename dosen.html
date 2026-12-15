@@ -118,6 +118,77 @@ svg.ik{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-wid
   .utama{padding:16px 12px 40px}
 }
 
+/* ---------- panduan ---------- */
+.bantu-top{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--garis);border-radius:10px;padding:7px 12px;background:#fff;color:var(--z7);font-weight:700;font-size:13px;cursor:pointer;flex:none}
+.bantu-top:hover{border-color:#bfe9d6;background:#f7fcf9}
+.pd-cari{position:relative;flex:1 1 260px;max-width:380px}
+.pd-cari svg.ik{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--abu2)}
+.pd-cari .input{padding-left:38px}
+.pd-sampul{background:linear-gradient(115deg,var(--z950),var(--z9) 60%,var(--z8));color:#d1fae5;border-radius:var(--r);padding:22px 24px;margin-bottom:16px;border-bottom:3px solid var(--emas);box-shadow:var(--bayang)}
+.pd-sampul small{display:block;color:var(--emas);font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:4px}
+.pd-sampul h2{color:#fff;font-size:19px;font-weight:800}
+.pd-sampul p{margin:6px 0 0;font-size:13.5px;max-width:760px}
+.alur{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px;counter-reset:alur}
+.alur button{position:relative;text-align:left;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#d1fae5;border-radius:12px;padding:12px 12px 13px;cursor:pointer;transition:background .15s,transform .15s}
+.alur button:hover{background:rgba(255,255,255,.13);transform:translateY(-2px)}
+.alur button:not(:last-child)::after{content:"";position:absolute;right:-11px;top:26px;width:10px;height:2px;background:var(--emas);opacity:.7}
+.alur .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--emas);color:#3b2304;font-weight:800;font-size:13px;margin-bottom:8px}
+.alur b{display:block;color:#fff;font-size:13.5px;line-height:1.3}
+.alur span{display:block;font-size:12px;margin-top:3px;opacity:.85;line-height:1.4}
+.pd-bag{margin-top:22px}
+.pd-bag>h2{font-size:15px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.pd-bag>h2::before{content:"";width:4px;height:18px;border-radius:3px;background:var(--emas)}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.pd{background:#fff;border:1px solid var(--garis);border-top:3px solid var(--emas);border-radius:var(--r);box-shadow:var(--bayang);padding:18px;min-width:0;scroll-margin-top:90px}
+.pd .kp{display:flex;gap:12px;align-items:flex-start}
+.pd .kp>i{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--z0);color:var(--z7)}
+.pd .kp>i svg.ik{width:20px;height:20px}
+.pd h3{font-size:15.5px;font-weight:800;line-height:1.3}
+.pd .kp .lencana{margin-top:5px}
+.pd>p{margin:10px 0 0;color:#3b4a44;font-size:13.5px}
+.pd details{margin-top:12px;border-top:1px dashed var(--garis);padding-top:10px}
+.pd summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--z7);user-select:none}
+.pd summary::-webkit-details-marker{display:none}
+.pd summary svg.ik{transition:transform .15s}
+.pd details[open] summary svg.ik{transform:rotate(90deg)}
+.pd details[open] summary .tutup-t{display:inline}.pd details[open] summary .buka-t,.pd summary .tutup-t{display:none}
+.pd-l{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px;counter-reset:l}
+.pd-l li{counter-increment:l;display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px;font-size:13.5px;color:#2b3a34;line-height:1.5}
+.pd-l li::before{content:counter(l);width:24px;height:24px;border-radius:50%;background:var(--z9);color:var(--emas);font-weight:800;font-size:12px;display:grid;place-items:center;margin-top:1px}
+.pd-jenis{display:grid;gap:6px;margin-top:10px}
+.pd-jenis div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:13px;align-items:start}
+.pd-jenis b{background:var(--z0);color:var(--z7);border-radius:7px;text-align:center;font-size:11.5px;padding:3px 0}
+.pd-tip{margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid var(--emas);border-radius:10px;padding:10px 12px;font-size:13px;color:#5b4210}
+.pd-tip b{color:#3b2304}
+.pd-tip ul{margin:4px 0 0;padding-left:18px}.pd-tip li+li{margin-top:3px}
+pre.pd-kode{margin:10px 0 0;background:#0b1f17;color:#d1fae5;border-radius:10px;padding:12px;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
+pre.pd-kode em{color:var(--emas);font-style:normal}
+.pd .kaki{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.pd.sorot{animation:sorot 1.8s ease-out 1}
+@keyframes sorot{0%,30%{box-shadow:0 0 0 4px rgba(251,191,36,.55),var(--bayang)}100%{box-shadow:var(--bayang)}}
+.tj{background:#fff;border:1px solid var(--garis);border-radius:14px;box-shadow:var(--bayang);min-width:0}
+.tj summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;padding:14px 16px;font-weight:700;color:var(--tinta);font-size:14px}
+.tj summary::-webkit-details-marker{display:none}
+.tj summary i{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#fef3c7;color:var(--emas7);font-style:normal;font-weight:800}
+.tj summary .ik{margin-left:auto;transition:transform .15s;color:var(--abu2)}
+.tj[open] summary .ik{transform:rotate(90deg)}
+.tj .jw{padding:0 16px 14px 56px;font-size:13.5px;color:#33433c}
+.tj .jw p{margin:0}.tj .jw p+p{margin-top:6px}
+.pd-kosong{text-align:center;color:var(--abu);padding:30px 10px}
+@media(max-width:1100px){.alur{grid-template-columns:repeat(3,minmax(0,1fr))}.alur button::after{display:none}}
+@media(max-width:900px){
+  .bantu-top{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:var(--emas);padding:0;width:42px;height:42px;justify-content:center;border-radius:11px}
+  .bantu-top span{display:none}
+}
+@media(max-width:640px){
+  .alur{grid-template-columns:minmax(0,1fr);gap:8px}
+  .alur button{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;padding:10px 12px}
+  .alur .n{margin:0;grid-row:span 2}
+  .pd-sampul{padding:18px 16px}
+  .pd-grid{grid-template-columns:minmax(0,1fr)}
+  .tj .jw{padding-left:16px}
+}
+
 /* ---------- komponen ---------- */
 .kartu{background:#fff;border-radius:var(--r);box-shadow:var(--bayang);padding:20px;border:1px solid var(--garis);min-width:0}
 .kartu+.kartu{margin-top:16px}
@@ -397,6 +468,8 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
       <button data-hal="hasil"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17V11M13 17V7M18 17v-4"/></svg>Hasil<span class="hitung" id="bHasil" hidden title="Jawaban esai menunggu dinilai"></span></button>
       <button data-hal="rekap"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>Rekap</button>
       <button data-hal="pengaturan"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Pengaturan</button>
+      <span class="grup">Bantuan</span>
+      <button data-hal="panduan"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Panduan</button>
     </nav>
     <section class="panel-sisi" id="sRingkas" aria-label="Ringkasan hari ini"></section>
     <section class="panel-sisi" id="sKuisPanel" aria-label="Kuis terbuka"><h3>Kuis terbuka</h3><div id="sKuis"></div></section>
@@ -405,7 +478,7 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
   </aside>
   <div class="tirai-sisi" id="tiraiSisi"></div>
   <div class="isi-utama">
-    <header class="topbar"><button class="menu-hp" id="menuHp" aria-label="Buka menu" aria-controls="sisi" aria-expanded="false"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true" style="width:21px;height:21px"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo-hp" src="gambar/logo.png" alt=""><div class="jd"><small>Panel Dosen · STAIN Teungku Dirundeng</small><b id="tJudul">Beranda</b></div><span class="tgl"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="tTgl"></span></span></header>
+    <header class="topbar"><button class="menu-hp" id="menuHp" aria-label="Buka menu" aria-controls="sisi" aria-expanded="false"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true" style="width:21px;height:21px"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo-hp" src="gambar/logo.png" alt=""><div class="jd"><small>Panel Dosen · STAIN Teungku Dirundeng</small><b id="tJudul">Beranda</b></div><button class="bantu-top" id="tBantu" title="Panduan untuk halaman ini" aria-label="Panduan untuk halaman ini"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Panduan</span></button><span class="tgl"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="tTgl"></span></span></header>
     <main class="utama" id="utama"></main>
   </div>
 </div>
@@ -560,7 +633,7 @@ $$("[data-keluar]").forEach((b) => (b.onclick = () => keluar("Anda telah keluar.
 
 /* =========================== navigasi =========================== */
 let DATA = null; // hasil aksi "data"
-const HAL = ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan"];
+const HAL = ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan", "panduan"];
 function masukApp(d) {
   DATA = d; $("#vLogin").hidden = true; $("#vApp").hidden = false;
   namaDosenUI(d.nama_dosen); perbaruiSisi();
@@ -576,6 +649,7 @@ function laci(bukaLaci) {
 }
 $("#menuHp").onclick = () => laci(!$("#sisi").classList.contains("buka"));
 $("#tiraiSisi").onclick = () => laci(false);
+$("#tBantu").onclick = () => { laci(false); if (halAktif === "panduan") return; buka("panduan", { fokus: PD_HAL[halAktif] || "" }); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { laci(false); const g = $(".lihat-gambar"); if (g) g.remove(); } });
 $("#sisi").addEventListener("click", (e) => {
   if (e.target.closest("[data-baru]")) { laci(false); buka("kuis", { baru: true }); return; }
@@ -601,7 +675,7 @@ function perbaruiSisi() {
     : `<p>Belum ada kuis yang dibuka.</p>`;
 }
 let halAktif = "";
-const JUDUL_HAL = { beranda: "Beranda", pantau: "Pantau Ujian", kuis: "Kelola Kuis", hasil: "Hasil Kuis", rekap: "Rekap Nilai", pengaturan: "Pengaturan" };
+const JUDUL_HAL = { beranda: "Beranda", pantau: "Pantau Ujian", kuis: "Kelola Kuis", hasil: "Hasil Kuis", rekap: "Rekap Nilai", pengaturan: "Pengaturan", panduan: "Panduan" };
 function namaDosenUI(n) { $("#sNamaDosen").textContent = n; $("#sAv").textContent = inisial(n); }
 $("#tTgl").textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 function buka(hal, opsi = {}) {
@@ -617,13 +691,229 @@ function buka(hal, opsi = {}) {
   if (location.hash !== "#" + hal) history.replaceState(null, "", "#" + hal);
   const u = $("#utama"); u.onclick = u.oninput = u.onchange = u.onkeydown = null; u.innerHTML = `<div class="kerangka"></div><div class="kerangka"></div><div class="kerangka"></div>`;
   window.scrollTo(0, 0);
-  ({ beranda: halBeranda, pantau: halPantau, kuis: halKuis, hasil: halHasil, rekap: halRekap, pengaturan: halPengaturan })[hal](opsi);
+  ({ beranda: halBeranda, pantau: halPantau, kuis: halKuis, hasil: halHasil, rekap: halRekap, pengaturan: halPengaturan, panduan: halPanduan })[hal](opsi);
 }
 async function segarkanData() { DATA = await dsn("data"); namaDosenUI(DATA.nama_dosen); perbaruiSisi(); return DATA; }
 function lencanaStatus(st) {
   return { terbuka: `<span class="lencana">● Terbuka</span>`, belum: `<span class="lencana emas">Terjadwal</span>`, berakhir: `<span class="lencana abu">Berakhir</span>`, nonaktif: `<span class="lencana merah">Ditutup</span>` }[st] || "";
 }
 function galatHal(e) { $("#utama").innerHTML = `<div class="kartu"><div class="info merah">${esc(e.message)}</div><button class="tombol" onclick="buka(halAktif,{paksa:true})">Coba lagi</button></div>`; }
+
+/* =========================== PANDUAN =========================== */
+const PD_ALUR = [
+  ["pd-kuis", "Buat kuis", "Tulis soal di editor atau tempel format Aiken."],
+  ["pd-jadwal", "Atur jadwal & nilai", "Durasi, waktu buka/tutup, kapan nilai tampil."],
+  ["pd-bagikan", "Bagikan tautan", "Kirim lewat WhatsApp atau file undangan."],
+  ["pd-pantau", "Pantau ujian", "Lihat siapa mengerjakan, tambah waktu bila perlu."],
+  ["pd-hasil", "Nilai & rekap", "Nilai esai, periksa hasil, unduh rekap."],
+];
+/** Kotak fitur: [id, ikon, judul, menu, ringkas, isi detail (HTML), tombol [label, halaman, opsi]] */
+const PD_FITUR = [
+  ["pd-kuis", "clipboard", "Membuat & mengedit kuis", "Kuis",
+    "Tulis soal satu per satu di editor visual. Ada lima jenis soal, masing-masing dengan bobot sendiri.",
+    `<ol class="pd-l">
+      <li><span>Tekan <b>Buat Kuis Baru</b> di sidebar (atau <b>Kuis Baru</b> di menu Kuis).</span></li>
+      <li><span>Isi <b>Judul kuis</b>, <b>Durasi (menit)</b>, dan bila perlu <b>Deskripsi / petunjuk</b>.</span></li>
+      <li><span>Pilih jenis soal, tulis pertanyaan, pilihan jawaban, kunci, dan <b>Bobot</b>.</span></li>
+      <li><span>Tekan <b>Pratinjau</b> untuk melihat tampilan mahasiswa, lalu <b>Simpan Kuis</b>.</span></li>
+    </ol>
+    <div class="pd-jenis">
+      <div><b>PG</b><span>Pilihan ganda, satu jawaban benar. Urutan pilihan diacak untuk tiap mahasiswa.</span></div>
+      <div><b>PGK</b><span>Kunci ganda: lebih dari satu jawaban benar. Nilai penuh hanya bila semua tepat.</span></div>
+      <div><b>BS</b><span>Benar / Salah.</span></div>
+      <div><b>IS</b><span>Isian singkat. Tulis semua jawaban yang diterima, pisahkan dengan titik koma (;). Huruf besar/kecil dan titik di akhir diabaikan.</span></div>
+      <div><b>ES</b><span>Esai, dinilai manual oleh dosen. Pedoman penilaian hanya terlihat oleh dosen.</span></div>
+    </div>
+    <div class="pd-tip"><b>Tips</b><ul>
+      <li>Draf tersimpan otomatis di perangkat ini. Jika halaman tertutup, pilih <b>Pulihkan draf</b>.</li>
+      <li><b>Salin</b> membuat duplikat kuis untuk kelas atau semester lain.</li>
+      <li>Jika sudah ada yang mengerjakan, teks, kunci, dan bobot masih boleh diperbaiki (nilai dihitung ulang otomatis), tetapi jumlah, urutan, dan jenis soal dikunci.</li>
+    </ul></div>`, ["Buat kuis baru", "kuis", { baru: true }]],
+  ["pd-aiken", "paste", "Tempel banyak soal (format Aiken)", "Kuis",
+    "Cara tercepat memasukkan puluhan soal dari Word: salin teksnya, tempel, dan sistem memecahnya menjadi soal.",
+    `<ol class="pd-l">
+      <li><span>Di editor kuis, tekan <b>Tempel format Aiken</b>.</span></li>
+      <li><span>Tempel teks soal dengan aturan seperti contoh di bawah. Pisahkan tiap soal dengan satu baris kosong.</span></li>
+      <li><span>Periksa soal yang terbentuk (jenis dikenali otomatis), lalu <b>Simpan Kuis</b>.</span></li>
+    </ol>
+<pre class="pd-kode">Siapa penyusun kitab Al-Muwaththa'?
+A. Imam Syafi'i
+B. Imam Malik
+<em>ANSWER: B</em>
+
+Yang termasuk Kutubus Sittah:
+A. Shahih Bukhari
+B. Sunan Abu Dawud
+C. Al-Umm
+<em>ANSWER: A, B</em>        ← kunci ganda (PGK)
+<em>BOBOT: 2</em>            ← opsional
+
+Hadis mutawatir bersifat qath'i al-wurud.
+<em>ANSWER: BENAR</em>       ← Benar/Salah
+
+Ilmu tentang sanad dan matan disebut ilmu …
+<em>ANSWER: Mustalah Hadis; Musthalah al-Hadits</em>   ← isian</pre>
+    <div class="pd-tip"><b>Catatan:</b> soal esai, gambar, dan pembahasan ditambahkan di editor setelah soal ditempel.</div>`, ["Buka menu Kuis", "kuis"]],
+  ["pd-gambar", "image", "Gambar & pembahasan soal", "Kuis",
+    "Tambahkan diagram, kaligrafi, atau tabel pada soal, dan tulis pembahasan yang muncul setelah kuis ditutup.",
+    `<ol class="pd-l">
+      <li><span>Pada soal, tekan <b>Tambah gambar</b> lalu pilih file PNG, JPG, WebP, atau GIF.</span></li>
+      <li><span>Gambar besar diperkecil otomatis sebelum diunggah. Gunakan <b>Ganti gambar</b> / <b>Hapus gambar</b> bila perlu.</span></li>
+      <li><span>Buka bagian <b>Pembahasan</b> di bawah soal dan tulis penjelasannya.</span></li>
+      <li><span>Tekan <b>Simpan Kuis</b>.</span></li>
+    </ol>
+    <div class="pd-tip"><b>Kapan pembahasan terlihat?</b> Hanya setelah kuis <b>ditutup</b> atau waktu tutupnya lewat. Kunci jawaban dan tanda benar/salah per soal tidak ikut ditampilkan. Mahasiswa dapat mengetuk gambar untuk memperbesarnya.</div>`, ["Buka menu Kuis", "kuis"]],
+  ["pd-jadwal", "calendar", "Jadwal, durasi & tampil nilai", "Kuis",
+    "Atur kapan kuis terbuka, berapa lama waktu mengerjakan, dan kapan mahasiswa boleh melihat nilainya.",
+    `<ol class="pd-l">
+      <li><span><b>Durasi</b>: waktu untuk tiap mahasiswa, dihitung oleh server sejak ia menekan Mulai. Mengubah jam di HP tidak berpengaruh.</span></li>
+      <li><span><b>Waktu buka / tutup</b> (opsional): kuis terbuka dan tertutup sendiri. Tanpa jadwal, buka atau tutup kuis secara manual dari daftar kuis.</span></li>
+      <li><span><b>Nilai untuk mahasiswa</b>: tampil langsung setelah mengirim, setelah kuis ditutup, atau tidak ditampilkan (diumumkan dosen).</span></li>
+    </ol>
+    <div class="pd-tip"><b>Perhatikan:</b> jika waktu tutup diisi, sisa waktu mahasiswa tidak melewati waktu tutup. Mahasiswa yang mulai 5 menit sebelum tutup hanya mendapat 5 menit.</div>`, ["Buka menu Kuis", "kuis"]],
+  ["pd-bagikan", "share", "Membagikan kuis ke mahasiswa", "Kuis",
+    "Setiap kuis punya tautan sendiri yang langsung membuka kuis itu di HP mahasiswa.",
+    `<ol class="pd-l">
+      <li><span>Pastikan status kuis <b>Terbuka</b> (atau Terjadwal).</span></li>
+      <li><span>Tekan <b>Bagikan</b> pada kuis: di menu Kuis, di Beranda, atau di bagian <b>Kuis terbuka</b> pada sidebar.</span></li>
+      <li><span>Salin tautan, kirim lewat <b>WhatsApp</b>, atau <b>Unduh undangan (HTML)</b> untuk dikirim sebagai file.</span></li>
+      <li><span>Mahasiswa membuka tautan, mengisi nama dan NIM, lalu menekan <b>Mulai</b>.</span></li>
+    </ol>
+    <div class="pd-tip"><b>Tips:</b> sebelum ujian sungguhan, coba kerjakan sendiri dengan NIM percobaan, lalu hapus dengan <b>Reset</b> di menu Hasil.</div>`, ["Buka menu Kuis", "kuis"]],
+  ["pd-pantau", "activity", "Memantau ujian", "Pantau",
+    "Lihat siapa yang sedang mengerjakan, sisa waktunya, dan kondisi koneksinya. Diperbarui otomatis setiap 15 detik.",
+    `<ol class="pd-l">
+      <li><span>Buka menu <b>Pantau</b>. Saring per kuis bila ada beberapa kuis berjalan.</span></li>
+      <li><span>Perhatikan kolom <b>Sisa waktu</b>, <b>Pindah tab</b>, dan <b>Koneksi</b>.</span></li>
+      <li><span>Jika mahasiswa terkendala (misalnya internet putus), tekan <b>Waktu</b> lalu pilih tambahan 5, 10, 15, atau 30 menit.</span></li>
+      <li><span>Bagian bawah menampilkan mahasiswa yang selesai dalam 60 menit terakhir.</span></li>
+    </ol>
+    <div class="pd-tip"><ul>
+      <li><b>Pindah tab</b> = berapa kali mahasiswa meninggalkan halaman ujian (membuka aplikasi/tab lain atau layar mati). Angka ini dicatat oleh browser, jadi gunakan sebagai petunjuk, bukan bukti.</li>
+      <li><b>Terputus</b> = halaman mahasiswa tidak melapor ke server lebih dari ±75 detik.</li>
+    </ul></div>`, ["Buka Pantau", "pantau"]],
+  ["pd-hasil", "chart", "Hasil & koreksi jawaban", "Hasil",
+    "Pilihan ganda, benar/salah, dan isian dinilai otomatis. Esai dan koreksi dilakukan di rincian jawaban.",
+    `<ol class="pd-l">
+      <li><span>Buka menu <b>Hasil</b> dan pilih kuis. Tabel bisa dicari dan diurutkan.</span></li>
+      <li><span>Tekan <b>Jawaban</b> pada nama mahasiswa untuk melihat rinciannya.</span></li>
+      <li><span><b>Esai:</b> isi poin (0 sampai bobot soal) lalu <b>Simpan nilai</b>. Pindah ke mahasiswa lain dengan tombol Sebelumnya / Berikutnya.</span></li>
+      <li><span><b>Koreksi soal objektif:</b> <b>Anggap benar</b> / <b>Anggap salah</b>, atau <b>Kembalikan penilaian otomatis</b>.</span></li>
+      <li><span><b>Isian dengan jawaban lain yang ternyata benar:</b> <b>Terima jawaban ini untuk semua</b>. Kunci ditambah dan semua mahasiswa dinilai ulang.</span></li>
+      <li><span><b>Unduh CSV</b> untuk dibuka di Excel.</span></li>
+    </ol>
+    <div class="pd-tip"><b>Esai belum dinilai?</b> Mahasiswa melihat "nilai sementara", angka di menu Hasil pada sidebar bertambah, dan Beranda menampilkannya di <b>Perlu perhatian</b>.</div>`, ["Buka Hasil", "hasil"]],
+  ["pd-analisis", "trend", "Analisis butir soal", "Hasil",
+    "Menilai kualitas soal: mana yang terlalu mudah, terlalu sukar, atau tidak membedakan mahasiswa yang menguasai materi.",
+    `<ol class="pd-l">
+      <li><span>Menu <b>Hasil</b> → pilih kuis → <b>Analisis butir</b>.</span></li>
+      <li><span><b>Tingkat kesukaran (p)</b>: proporsi yang menjawab benar. Di atas 0,70 mudah; 0,30–0,70 sedang; di bawah 0,30 sukar.</span></li>
+      <li><span><b>Daya beda (D)</b>: selisih kelompok atas dan bawah. 0,40 ke atas sangat baik; di bawah 0,20 kurang; negatif perlu direvisi.</span></li>
+      <li><span><b>Sebaran jawaban</b>: pengecoh yang tidak dipilih siapa pun sebaiknya diganti.</span></li>
+    </ol>
+    <div class="pd-tip"><b>Tips:</b> analisis lebih bermakna bila peserta minimal sekitar 20 orang.</div>`, ["Buka Hasil", "hasil"]],
+  ["pd-rekap", "list", "Rekap nilai akhir", "Rekap",
+    "Gabungkan beberapa kuis menjadi satu nilai akhir dengan bobot yang Anda tentukan.",
+    `<ol class="pd-l">
+      <li><span>Buka menu <b>Rekap</b>, centang kuis yang dihitung, dan isi bobot tiap kuis.</span></li>
+      <li><span>Pilih apakah <b>kuis yang tidak diikuti dihitung nol</b> atau hanya kuis yang diikuti.</span></li>
+      <li><span>Isi mata kuliah dan kelas agar ikut tercetak.</span></li>
+      <li><span><b>Unduh CSV</b> atau <b>Cetak lembar nilai</b>.</span></li>
+    </ol>`, ["Buka Rekap", "rekap"]],
+  ["pd-pengaturan", "sliders", "Pengaturan & cadangan", "Pengaturan",
+    "Ubah nama dosen dan PIN, serta simpan cadangan seluruh kuis dan nilai.",
+    `<ol class="pd-l">
+      <li><span><b>Identitas dosen</b>: nama yang tampil di halaman mahasiswa.</span></li>
+      <li><span><b>Ganti PIN</b>: semua login di perangkat lain otomatis berakhir.</span></li>
+      <li><span><b>Unduh cadangan (JSON)</b>: simpan berkala di laptop atau Google Drive.</span></li>
+      <li><span><b>Impor kuis dari cadangan</b>: memakai ulang soal semester lalu sebagai kuis baru yang masih tertutup.</span></li>
+    </ol>`, ["Buka Pengaturan", "pengaturan"]],
+  ["pd-aman", "lock", "Keamanan & kejujuran ujian", "",
+    "Sistem dirancang agar kunci jawaban tidak bisa diintip dan nilai tidak bisa diubah dari HP mahasiswa.",
+    `<ol class="pd-l">
+      <li><span>Kunci jawaban dan pedoman esai <b>tidak pernah dikirim</b> ke perangkat mahasiswa. Penilaian hanya dilakukan di server.</span></li>
+      <li><span>Waktu dihitung server. Jawaban yang dikirim lewat batas waktu (toleransi 90 detik) ditolak.</span></li>
+      <li><span>Satu NIM hanya bisa mengerjakan satu kuis satu kali. Pilihan jawaban diacak per mahasiswa.</span></li>
+      <li><span>PIN salah 10 kali dari satu jaringan mengunci jaringan itu 15 menit. Perangkat yang pernah login tidak ikut terkunci. Login berlaku 12 jam.</span></li>
+    </ol>`, null],
+  ["pd-mhs", "users", "Yang dialami mahasiswa", "",
+    "Ringkasan alur di sisi mahasiswa, berguna saat menjelaskan di kelas.",
+    `<ol class="pd-l">
+      <li><span>Membuka tautan → mengisi nama dan NIM → memilih kuis → <b>Mulai</b>.</span></li>
+      <li><span>Mengerjakan. Jawaban tersimpan otomatis. Di HP tampil satu soal per layar dengan peta nomor soal.</span></li>
+      <li><span>Menekan <b>Kirim</b>. Jika waktu habis, jawaban terkirim otomatis.</span></li>
+      <li><span>Melihat nilai sesuai pengaturan, dan pembahasan setelah kuis ditutup.</span></li>
+    </ol>
+    <div class="pd-tip">Jika halaman tertutup, mahasiswa cukup membuka tautan yang sama dengan nama dan NIM yang sama untuk melanjutkan.</div>`, ["Buka halaman mahasiswa", "_mhs"]],
+];
+const PD_TANYA = [
+  ["Mahasiswa terputus internet saat ujian?", `<p>Jawabannya tetap tersimpan di HP-nya. Minta ia membuka tautan yang sama dengan nama dan NIM yang sama; ia melanjutkan dari jawaban terakhir.</p><p>Waktu tetap berjalan selama terputus. Bila perlu, beri tambahan lewat tombol <b>Waktu</b> di menu Pantau.</p>`],
+  ["Waktu mahasiswa sudah habis padahal ia terkendala?", `<p>Selama jawabannya belum terkirim, buka <b>Pantau</b> atau <b>Hasil</b> (tabel "Sudah mulai, belum mengirim") lalu tekan <b>Waktu</b>. Jika waktunya sudah habis, tambahan dihitung mulai saat itu.</p>`],
+  ["Mahasiswa salah mengetik NIM atau nama?", `<p>Tekan <b>Reset</b> pada mahasiswa itu di menu Hasil. Pengerjaannya dihapus, lalu ia bisa mulai ulang dengan identitas yang benar.</p>`],
+  ["Kunci jawaban ternyata salah, padahal sudah ada yang mengerjakan?", `<p>Buka menu Kuis → <b>Ubah</b> → perbaiki kunci → <b>Simpan Kuis</b>. Semua nilai dihitung ulang otomatis.</p><p>Untuk isian, Anda juga bisa memakai <b>Terima jawaban ini untuk semua</b> dari rincian jawaban.</p>`],
+  ["Mahasiswa bilang kuisnya tidak muncul?", `<p>Periksa status kuis (harus <b>Terbuka</b>) serta waktu buka dan tutupnya. Lalu minta mahasiswa memuat ulang halaman.</p>`],
+  ["Halaman tidak bisa terhubung ke server?", `<p>Project Supabase gratis dijeda bila sekitar 7 hari tidak dipakai. Buka dashboard Supabase → pilih project → <b>Restore project</b>, tunggu beberapa menit. Data tidak hilang.</p>`],
+  ["Lupa PIN atau login terkunci?", `<p>PIN tidak bisa dilihat siapa pun. Buat PIN baru lewat Supabase → <b>SQL Editor</b> dengan bagian "GANTI / BUAT PIN DOSEN" di file <code>skema.sql</code>. Perintah ini juga membuka kunci login.</p>`],
+  ["Bagaimana memakai soal semester lalu?", `<p>Pakai <b>Salin</b> di menu Kuis, atau <b>Impor kuis dari cadangan</b> di Pengaturan bila soalnya dari file cadangan.</p>`],
+];
+/** Kotak panduan yang dibuka dari tombol "Panduan" di bilah atas, sesuai halaman yang sedang dibuka. */
+const PD_HAL = { beranda: "", pantau: "pd-pantau", kuis: "pd-kuis", hasil: "pd-hasil", rekap: "pd-rekap", pengaturan: "pd-pengaturan" };
+
+function halPanduan(opsi = {}) {
+  const bab = () => `<span class="buka-t">Lihat langkah</span><span class="tutup-t">Sembunyikan</span>`;
+  $("#utama").innerHTML = `
+    <div class="kepala-hal"><h1>Panduan Penggunaan<span class="sub">Alur kerja, fitur, dan jawaban untuk masalah yang sering terjadi.</span></h1>
+      <label class="pd-cari"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="input" id="pdCari" type="search" placeholder="Cari panduan, misalnya: esai" aria-label="Cari panduan"></label></div>
+    <section class="pd-sampul" id="pdSampul">
+      <small>Alur kerja dosen</small>
+      <h2>Lima langkah dari membuat soal sampai nilai akhir</h2>
+      <p>Ketuk salah satu langkah untuk membuka penjelasannya.</p>
+      <div class="alur">${PD_ALUR.map(([id, j, t], i) => `<button data-loncat="${id}"><span class="n">${i + 1}</span><b>${j}</b><span>${t}</span></button>`).join("")}</div>
+    </section>
+    <section class="pd-bag"><h2>Fitur & cara memakainya</h2>
+      <div class="pd-grid">${PD_FITUR.map(([id, ik, j, menu, ringkas, isi, t]) => `
+        <article class="pd" id="${id}">
+          <div class="kp"><i>${ikon(ik)}</i><div><h3>${j}</h3>${menu ? `<span class="lencana">Menu ${menu}</span>` : `<span class="lencana abu">Info</span>`}</div></div>
+          <p>${ringkas}</p>
+          <details><summary>${ikon("next")}${bab()}</summary>${isi}</details>
+          ${t ? `<div class="kaki"><button class="tombol kecil garis" data-pdke="${t[1]}" data-pdbaru="${t[2] && t[2].baru ? 1 : ""}">${t[0]} ${ikon("next")}</button></div>` : ""}
+        </article>`).join("")}</div>
+    </section>
+    <section class="pd-bag"><h2>Tanya jawab</h2>
+      <div class="pd-grid">${PD_TANYA.map(([q, a]) => `<details class="tj"><summary><i>?</i><span>${q}</span>${ikon("next")}</summary><div class="jw">${a}</div></details>`).join("")}</div>
+    </section>
+    <p class="pd-kosong" id="pdKosong" hidden>Tidak ada panduan yang cocok. Coba kata lain, misalnya "waktu", "esai", atau "PIN".</p>`;
+  const u = $("#utama");
+  u.onclick = (e) => {
+    const l = e.target.closest("[data-loncat]"); if (l) return sorotPanduan(l.dataset.loncat);
+    const k = e.target.closest("[data-pdke]");
+    if (k) {
+      if (k.dataset.pdke === "_mhs") { window.open("mahasiswa.html", "_blank", "noopener"); return; }
+      buka(k.dataset.pdke, k.dataset.pdbaru ? { baru: true } : {});
+    }
+  };
+  u.oninput = (e) => { if (e.target.id === "pdCari") saringPanduan(e.target.value); };
+  if (opsi.fokus) setTimeout(() => sorotPanduan(opsi.fokus), 60);
+}
+function sorotPanduan(id) {
+  const el = document.getElementById(id); if (!el) return;
+  const d = $("details", el); if (d) d.open = true;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.classList.remove("sorot"); void el.offsetWidth; el.classList.add("sorot");
+}
+function saringPanduan(q) {
+  const kata = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let ada = 0;
+  $$("#utama .pd, #utama .tj").forEach((el) => {
+    const cocok = kata.every((w) => el.textContent.toLowerCase().includes(w));
+    el.hidden = !cocok; if (cocok) ada++;
+    const d = el.matches("details") ? el : $("details", el);
+    if (d) d.open = !!kata.length && cocok;
+  });
+  $$("#utama .pd-bag").forEach((b) => { b.hidden = !$$(".pd:not([hidden]), .tj:not([hidden])", b).length; });
+  $("#pdSampul").hidden = !!kata.length;
+  $("#pdKosong").hidden = !!ada;
+}
 
 /* =========================== BERANDA =========================== */
 let berandaSebaran = "";
@@ -681,7 +971,8 @@ function htmlJadwal(k) {
   return `<div class="jadwal"><h3>Langkah cepat</h3>
     <div class="jd-br"><i class="hijau">${ikon("plus")}</i><div><b>Buat kuis</b><small>Tulis soal atau tempel format Aiken; bisa esai &amp; gambar.</small></div></div>
     <div class="jd-br"><i class="hijau">${ikon("share")}</i><div><b>Bagikan tautan</b><small>Kirim ke grup WhatsApp kelas atau unduh undangan.</small></div></div>
-    <div class="jd-br"><i class="hijau">${ikon("activity")}</i><div><b>Pantau ujian</b><small>Lihat sisa waktu, pindah tab, dan koneksi mahasiswa.</small></div></div></div>`;
+    <div class="jd-br"><i class="hijau">${ikon("activity")}</i><div><b>Pantau ujian</b><small>Lihat sisa waktu, pindah tab, dan koneksi mahasiswa.</small></div></div>
+    <button class="tombol kecil garis" data-ke="panduan" style="margin-top:10px">${ikon("book")} Baca panduan lengkap</button></div>`;
 }
 function renderBeranda(p) {
   const k = DATA.kuis, terbuka = k.filter((x) => x.status === "terbuka");
