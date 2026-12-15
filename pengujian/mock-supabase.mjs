@@ -5,9 +5,9 @@ export const MAX_ROWS = 1000;
 
 const skema = {
   kuis: { pk: "id", unik: [["id"]], def: () => ({ deskripsi: "", durasi_menit: 30, buka: null, tutup: null, aktif: false, acak_soal: false, tampil_nilai: "segera", dibuat: new Date().toISOString(), diubah: new Date().toISOString() }) },
-  soal: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "no"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ opsi: [], bobot: 1 }) },
-  sesi: { pk: "id", unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ id: crypto.randomUUID(), urutan: {}, mulai: new Date().toISOString(), selesai: null }) },
-  log_jawaban: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"], sesi_id: ["sesi", "setnull"] }, def: () => ({ jawaban: {}, poin: 0, poin_maks: 0, skor: 0, benar: 0, jumlah: 0, detail: {}, koreksi: {}, mulai: null, waktu_kirim: new Date().toISOString(), durasi_detik: 0, otomatis: false, sesi_id: null }) },
+  soal: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "no"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ opsi: [], bobot: 1, gambar: null, pembahasan: "" }) },
+  sesi: { pk: "id", unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ id: crypto.randomUUID(), urutan: {}, mulai: new Date().toISOString(), selesai: null, pindah_tab: 0, tambahan_menit: 0, terakhir: null }) },
+  log_jawaban: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"], sesi_id: ["sesi", "setnull"] }, def: () => ({ jawaban: {}, poin: 0, poin_maks: 0, skor: 0, benar: 0, jumlah: 0, detail: {}, koreksi: {}, mulai: null, waktu_kirim: new Date().toISOString(), durasi_detik: 0, otomatis: false, sesi_id: null, pindah_tab: 0 }) },
   config: { pk: "kunci", unik: [["kunci"]], def: () => ({ nilai: "" }) },
 };
 
@@ -16,7 +16,7 @@ const seq = { soal: 0, log_jawaban: 0 };
 export const statistik = { query: 0, maksBaris: 0 };
 
 const salin = (x) => JSON.parse(JSON.stringify(x));
-const tsKolom = new Set(["buka", "tutup", "dibuat", "diubah", "mulai", "batas", "selesai", "waktu_kirim"]);
+const tsKolom = new Set(["buka", "tutup", "dibuat", "diubah", "mulai", "batas", "selesai", "waktu_kirim", "terakhir"]);
 function normTs(row) {
   for (const k of Object.keys(row)) {
     if (tsKolom.has(k) && row[k] != null) row[k] = new Date(row[k]).toISOString().replace("Z", "+00:00");
@@ -158,10 +158,30 @@ function cmp(a, b) {
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
-export function createClient() {
-  return { from: (t) => new Builder(t) };
+// Storage tiruan: bucket "gambar-soal" (publik). Isi berkas disimpan di memori.
+export const berkas = new Map(); // "bucket/path" -> { bytes, tipe }
+export const bucketAda = new Set(["gambar-soal"]);
+function storage(url) {
+  return {
+    from: (bucket) => ({
+      async upload(p, bytes, o) {
+        if (!bucketAda.has(bucket)) return { data: null, error: { message: "Bucket not found", statusCode: "404" } };
+        const k = bucket + "/" + p;
+        if (berkas.has(k) && !o?.upsert) return { data: null, error: { message: "The resource already exists" } };
+        berkas.set(k, { bytes: Buffer.from(bytes), tipe: o?.contentType || "application/octet-stream" });
+        return { data: { path: p }, error: null };
+      },
+      getPublicUrl(p) { return { data: { publicUrl: `${url}/storage/v1/object/public/${bucket}/${p}` } }; },
+      async remove(paths) { for (const p of paths) berkas.delete(bucket + "/" + p); return { data: paths.map((name) => ({ name })), error: null }; },
+    }),
+  };
+}
+
+export function createClient(url) {
+  return { from: (t) => new Builder(t), storage: storage(url) };
 }
 export function reset() {
+  berkas.clear();
   for (const k of Object.keys(data)) data[k] = [];
   seq.soal = 0; seq.log_jawaban = 0;
 }

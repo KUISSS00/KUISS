@@ -17,7 +17,7 @@ export const PIN = "Rahasia123";
 let handler = null;
 globalThis.Deno = {
   serve: (h) => { handler = h; },
-  env: { get: (k) => ({ SUPABASE_URL: "http://mock", SUPABASE_SERVICE_ROLE_KEY: "mock-service" })[k] },
+  env: { get: (k) => ({ SUPABASE_URL: `http://localhost:${PORT}`, SUPABASE_SERVICE_ROLE_KEY: "mock-service" })[k] },
 };
 
 const out = path.join(__dir, ".build/api.mjs");
@@ -80,6 +80,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(teks);
     }
+    if (url.pathname.startsWith("/storage/v1/object/public/")) {
+      const b = mock.berkas.get(decodeURIComponent(url.pathname.slice(26)));
+      if (!b) { res.writeHead(404); return res.end("not found"); }
+      res.writeHead(200, { "Content-Type": b.tipe });
+      return res.end(b.bytes);
+    }
     if (url.pathname.startsWith("/__uji/")) {
       const aksi = url.pathname.slice(7);
       let hasil = null;
@@ -87,6 +93,7 @@ const server = http.createServer(async (req, res) => {
       else if (aksi === "data") hasil = mock.data;
       else if (aksi === "catatan") hasil = catatanMhs;
       else if (aksi === "statistik") hasil = mock.statistik;
+      else if (aksi === "berkas") hasil = [...mock.berkas.keys()];
       else if (aksi === "geser") {
         // mundurkan batas sesi (simulasi waktu habis)
         const detik = Number(url.searchParams.get("detik") || 0);

@@ -4,7 +4,7 @@
 //
 //  Klien memanggil POST { fn, args } dan menerima { ok: ... } atau
 //  { err: "pesan" } (selalu HTTP 200 untuk kesalahan aplikasi).
-//  fn: info, mulai, kirim, nilaiSaya, masuk(pin, perangkat),
+//  fn: info, mulai, lapor, kirim, nilaiSaya, masuk(pin, perangkat),
 //      dosen(token | pin, aksi, data)
 //
 //  SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY sudah tersedia otomatis
@@ -20,8 +20,12 @@ const UKURAN_HALAMAN = 1000; // batas baris per query Supabase
 const LAMA_SESI_DOSEN_MS = 12 * 3600_000; // token login dosen
 const LAMA_PERANGKAT_MS = 180 * 24 * 3600_000; // tanda "perangkat tepercaya"
 const TAMPIL_NILAI = ["segera", "tutup", "tidak"];
+const JENIS_SOAL = ["PG", "PGK", "BS", "IS", "ES"];
+const BUCKET_GAMBAR = "gambar-soal";
+const MAKS_GAMBAR = 1_500_000; // byte
+const TERHUBUNG_DETIK = 75; // perangkat dianggap terputus bila tidak ada sinyal selama ini
 const PESAN_MIGRASI =
-  "Database perlu diperbarui: jalankan isi file supabase/migrasi-02.sql di SQL Editor Supabase (lihat README), lalu coba lagi.";
+  "Database perlu diperbarui: jalankan file supabase/migrasi-03.sql (dan migrasi-02.sql bila belum pernah) di SQL Editor Supabase, lalu coba lagi. Lihat README.";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -237,6 +241,10 @@ function rapikanJawaban(s: any, v: any): any {
       const t = String(v ?? "").trim().slice(0, 500);
       return t ? t : null;
     }
+    case "ES": {
+      const t = String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 5000);
+      return t ? t : null;
+    }
   }
   return null;
 }
@@ -258,23 +266,39 @@ function jawabanBenar(s: any, v: any): boolean {
   }
   return false;
 }
-/** Benar/salah satu soal untuk satu log, memperhitungkan koreksi manual dosen. */
+/**
+ * Nilai satu butir (0–1) untuk satu log, memperhitungkan koreksi manual dosen.
+ * Esai: nilai dari dosen (pecahan bobot); null bila dijawab tetapi belum dinilai.
+ * Esai yang tidak dijawab otomatis 0.
+ */
+function skorButir(s: any, jawaban: Record<string, any>, koreksi: Record<string, any> | null): number | null {
+  const sid = String(s.id);
+  const kx = koreksi?.[sid];
+  if (s.jenis === "ES") {
+    if (typeof kx === "number" && Number.isFinite(kx)) return Math.min(1, Math.max(0, kx));
+    const v = jawaban?.[sid];
+    return v === undefined || v === null || String(v).trim() === "" ? 0 : null;
+  }
+  if (typeof kx === "boolean") return kx ? 1 : 0;
+  return jawabanBenar(s, jawaban?.[sid] ?? null) ? 1 : 0;
+}
 function benarDenganKoreksi(s: any, jawaban: Record<string, any>, koreksi: Record<string, any> | null): boolean {
-  const kx = koreksi?.[String(s.id)];
-  return typeof kx === "boolean" ? kx : jawabanBenar(s, jawaban?.[String(s.id)] ?? null);
+  return skorButir(s, jawaban, koreksi) === 1;
+}
+/** Jumlah esai yang masih menunggu dinilai (detail bernilai null). */
+function hitungMenunggu(detail: any): number {
+  return Object.values(detail ?? {}).filter((v) => v === null).length;
 }
 function nilai(soal: any[], jawaban: Record<string, any>, koreksi: Record<string, any> | null = null) {
   let poin = 0, maks = 0, benar = 0;
-  const detail: Record<string, boolean> = {};
+  const detail: Record<string, boolean | number | null> = {};
   for (const s of soal) {
     const b = Number(s.bobot) || 1;
     maks += b;
-    const ok = benarDenganKoreksi(s, jawaban, koreksi);
-    detail[String(s.id)] = ok;
-    if (ok) {
-      poin += b;
-      benar++;
-    }
+    const sk = skorButir(s, jawaban, koreksi);
+    detail[String(s.id)] = s.jenis === "ES" ? sk : sk === 1;
+    if (sk !== null) poin += b * sk;
+    if (sk === 1) benar++;
   }
   return {
     poin: bulat(poin),
@@ -326,6 +350,7 @@ function paketSesi(k: any, sesi: any, soal: any[], lanjut: boolean) {
       jenis: s.jenis,
       teks: s.teks,
       bobot: Number(s.bobot),
+      gambar: s.gambar || null,
       opsi: s.jenis === "PG" || s.jenis === "PGK" ? perm.map((i) => ({ i, t: s.opsi[i] })) : [],
     };
   });
@@ -340,6 +365,7 @@ function paketSesi(k: any, sesi: any, soal: any[], lanjut: boolean) {
     batas: sesi.batas,
     sekarang: iso(t),
     sisa_detik: Math.max(0, Math.floor((ms(sesi.batas) - t.getTime()) / 1000)),
+    pindah_tab: Number(sesi.pindah_tab ?? 0),
     soal: daftar,
   };
 }
@@ -416,9 +442,39 @@ async function mulai(args: any, ulang = false): Promise<any> {
   return paketSesi(k, data, soal, false);
 }
 
-function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
+/** Teks jawaban mahasiswa sendiri untuk ditampilkan kembali (tanpa kunci). */
+function teksJawabanSendiri(s: any, v: any): string {
+  if (v === undefined || v === null || v === "") return "";
+  if (s.jenis === "PG") return `${String.fromCharCode(65 + Number(v))}. ${s.opsi?.[v] ?? ""}`;
+  if (s.jenis === "PGK" && Array.isArray(v)) return v.map((i: number) => `${String.fromCharCode(65 + i)}. ${s.opsi?.[i] ?? ""}`).join("\n");
+  if (s.jenis === "BS") return v ? "Benar" : "Salah";
+  return String(v);
+}
+/**
+ * Pembahasan untuk mahasiswa: hanya setelah kuis ditutup / berakhir dan hanya
+ * bila dosen menulis pembahasan. Kunci jawaban TIDAK disertakan; yang dikirim
+ * hanya teks soal, jawaban mahasiswa itu sendiri, dan teks pembahasan dosen.
+ */
+async function pembahasanUntuk(log: any, k: any): Promise<any[] | null> {
+  if (!k || !["nonaktif", "berakhir"].includes(statusKuis(k))) return null;
+  const soal = await ambilSoal(k.id);
+  if (!soal.some((s) => String(s.pembahasan ?? "").trim())) return null;
+  const jw = log.jawaban ?? {};
+  return soal.map((s, i) => ({
+    no: i + 1,
+    jenis: s.jenis,
+    teks: s.teks,
+    gambar: s.gambar || null,
+    jawaban_anda: teksJawabanSendiri(s, jw[String(s.id)]),
+    pembahasan: String(s.pembahasan ?? ""),
+  }));
+}
+
+async function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
+  const pembahasan = await pembahasanUntuk(log, k);
   if (!bolehLihatNilai(k)) {
     return {
+      pembahasan,
       judul: k?.judul ?? "",
       nama: log.nama,
       nim: log.nim,
@@ -432,6 +488,8 @@ function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
   }
   return {
     tampil: true,
+    pembahasan,
+    esai_menunggu: hitungMenunggu(log.detail),
     judul: k?.judul ?? "",
     nama: log.nama,
     nim: log.nim,
@@ -445,12 +503,43 @@ function hasilUntukMahasiswa(log: any, k: any, sudahAda: boolean) {
   };
 }
 
-async function kirim(args: any) {
+async function sesiDariArgs(args: any): Promise<any> {
   const sesiId = String(args?.sesi ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(sesiId)) gagal("Sesi tidak valid. Silakan mulai ulang kuis.");
   const sesi = await q(db().from("sesi").select("*").eq("id", sesiId).maybeSingle());
   if (!sesi) gagal("Sesi tidak ditemukan (mungkin sudah di-reset dosen). Silakan mulai ulang kuis.");
   if (!samaAman(String(args?.token ?? ""), sesi.token)) gagal("Sesi tidak valid.");
+  return sesi;
+}
+const angkaPindah = (v: any) => Math.min(999, Math.max(0, Math.floor(Number(v) || 0)));
+
+/**
+ * Sinyal berkala dari perangkat mahasiswa (tiap ±30 detik dan saat kembali ke
+ * halaman ujian): mencatat jumlah pindah tab dan mengembalikan batas waktu
+ * terbaru (berubah bila dosen memberi waktu tambahan).
+ */
+async function lapor(args: any) {
+  const sesi = await sesiDariArgs(args);
+  const t = sekarang();
+  if (sesi.selesai) return { selesai: true, batas: sesi.batas, sekarang: iso(t) };
+  const ubah: Record<string, any> = {};
+  if ("terakhir" in sesi) ubah.terakhir = iso(t);
+  if ("pindah_tab" in sesi) {
+    const n = Math.max(Number(sesi.pindah_tab ?? 0), angkaPindah(args?.pindah));
+    if (n !== Number(sesi.pindah_tab ?? 0)) ubah.pindah_tab = n;
+  }
+  if (Object.keys(ubah).length) await q(db().from("sesi").update(ubah).eq("id", sesi.id));
+  return {
+    selesai: false,
+    batas: sesi.batas,
+    sekarang: iso(t),
+    sisa_detik: Math.max(0, Math.floor((ms(sesi.batas) - t.getTime()) / 1000)),
+    tambahan_menit: Number(sesi.tambahan_menit ?? 0),
+  };
+}
+
+async function kirim(args: any) {
+  const sesi = await sesiDariArgs(args);
   const k = await ambilKuis(sesi.kuis_id);
 
   const ada = await q(
@@ -482,6 +571,8 @@ async function kirim(args: any) {
     waktu_kirim: iso(t),
     durasi_detik: Math.max(0, Math.round((t.getTime() - ms(sesi.mulai)) / 1000)),
     otomatis: args?.otomatis === true,
+    // kolom versi 3 hanya diisi bila sudah ada (migrasi-03), agar pengiriman tetap jalan
+    ...("pindah_tab" in sesi ? { pindah_tab: Math.max(Number(sesi.pindah_tab ?? 0), angkaPindah(args?.pindah)) } : {}),
   };
   const { data, error } = await db().from("log_jawaban").insert(baris).select().single();
   if (error) {
@@ -493,7 +584,7 @@ async function kirim(args: any) {
     }
     throw error;
   }
-  await q(db().from("sesi").update({ selesai: iso(t) }).eq("id", sesi.id));
+  await q(db().from("sesi").update({ selesai: iso(t), ...("pindah_tab" in baris ? { pindah_tab: baris.pindah_tab } : {}) }).eq("id", sesi.id));
   return hasilUntukMahasiswa(data, k, false);
 }
 
@@ -581,7 +672,7 @@ function validasiSoal(daftar: any): any[] {
   return daftar.map((s: any, i: number) => {
     const no = i + 1;
     const jenis = String(s?.jenis ?? "");
-    if (!["PG", "PGK", "BS", "IS"].includes(jenis)) gagal(`Soal nomor ${no}: jenis soal tidak dikenal.`);
+    if (!JENIS_SOAL.includes(jenis)) gagal(`Soal nomor ${no}: jenis soal tidak dikenal.`);
     const tk = teksPanjang(s?.teks, 5000);
     if (!tk) gagal(`Soal nomor ${no}: teks soal masih kosong.`);
     const bobot = Number(s?.bobot ?? 1);
@@ -606,11 +697,18 @@ function validasiSoal(daftar: any): any[] {
     } else if (jenis === "BS") {
       if (s.kunci !== true && s.kunci !== false) gagal(`Soal nomor ${no}: pilih kunci Benar atau Salah.`);
       kunci = s.kunci;
+    } else if (jenis === "ES") {
+      kunci = teksPanjang(typeof s.kunci === "string" ? s.kunci : "", 5000); // pedoman penilaian (boleh kosong)
     } else {
       kunci = String(s.kunci ?? "").split(";").map((x) => x.trim()).filter(Boolean).join(";").slice(0, 2000);
       if (!kunci) gagal(`Soal nomor ${no}: isi minimal satu jawaban yang diterima.`);
     }
-    return { no, jenis, teks: tk, opsi, kunci, bobot: bulat(bobot, 4), id: s?.id ?? null };
+    const gambar = String(s?.gambar ?? "").trim();
+    if (gambar && (!/^https?:\/\/[^\s"'<>]+$/i.test(gambar) || gambar.length > 600)) gagal(`Soal nomor ${no}: tautan gambar tidak valid.`);
+    return {
+      no, jenis, teks: tk, opsi, kunci, bobot: bulat(bobot, 4), id: s?.id ?? null,
+      gambar: gambar || null, pembahasan: teksPanjang(s?.pembahasan, 5000),
+    };
   });
 }
 
@@ -630,6 +728,18 @@ async function nilaiUlang(kuisId: string): Promise<number> {
     await q(db().from("log_jawaban").update(n).eq("id", l.id));
   }
   return logs.length;
+}
+
+/** Kolom versi 3 (gambar, pembahasan) hanya ditulis bila dipakai atau kolomnya sudah ada,
+ *  sehingga kuis biasa tetap bisa disimpan sebelum migrasi-03 dijalankan. */
+function kolomV3(s: any, lama: any = null): Record<string, any> {
+  const o: Record<string, any> = {};
+  if (s.gambar || (lama && "gambar" in lama)) o.gambar = s.gambar;
+  if (s.pembahasan || (lama && "pembahasan" in lama)) o.pembahasan = s.pembahasan;
+  return o;
+}
+function barisSoal(s: any, kuisId: string) {
+  return { kuis_id: kuisId, no: s.no, jenis: s.jenis, teks: s.teks, opsi: s.opsi, kunci: s.kunci, bobot: s.bobot, ...kolomV3(s) };
 }
 
 async function simpanKuis(d: any) {
@@ -672,7 +782,7 @@ async function simpanKuis(d: any) {
       for (let i = 0; i < soal.length; i++) {
         const s = soal[i];
         await q(
-          db().from("soal").update({ teks: s.teks, opsi: s.opsi, kunci: s.kunci, bobot: s.bobot }).eq("id", lama[i].id),
+          db().from("soal").update({ teks: s.teks, opsi: s.opsi, kunci: s.kunci, bobot: s.bobot, ...kolomV3(s, lama[i]) }).eq("id", lama[i].id),
         );
       }
       const dinilaiUlang = await nilaiUlang(id);
@@ -680,7 +790,7 @@ async function simpanKuis(d: any) {
     }
     await q(db().from("kuis").update(meta).eq("id", id));
     await q(db().from("soal").delete().eq("kuis_id", id));
-    await q(db().from("soal").insert(soal.map(({ id: _x, ...s }) => ({ ...s, kuis_id: id }))));
+    await q(db().from("soal").insert(soal.map((s) => barisSoal(s, id))));
     return { id, terkunci: false, dinilai_ulang: 0 };
   }
 
@@ -691,7 +801,7 @@ async function simpanKuis(d: any) {
       if (adalahDuplikat(error)) continue;
       throw error;
     }
-    await q(db().from("soal").insert(soal.map(({ id: _x, ...s }) => ({ ...s, kuis_id: baru }))));
+    await q(db().from("soal").insert(soal.map((s) => barisSoal(s, baru))));
     return { id: baru, terkunci: false, dinilai_ulang: 0 };
   }
   gagal("Gagal membuat ID kuis. Silakan coba lagi.");
@@ -702,29 +812,47 @@ async function aksiData() {
     db().from("kuis").select("*").order("dibuat", { ascending: false }).order("id")
   );
   const nSoal = await hitungSoal(kuis.map((k) => k.id));
-  const logs = await ambilSemua(() => db().from("log_jawaban").select("id,kuis_id,skor").order("id"));
+  const logs = await ambilSemua(() => db().from("log_jawaban").select("id,kuis_id,skor,detail,waktu_kirim").order("id"));
   const sesi = await ambilSemua(() =>
     db().from("sesi").select("id,kuis_id,batas").is("selesai", null).order("id")
   );
   const t = Date.now();
-  const agg: Record<string, { n: number; total: number; aktif: number }> = {};
-  const a = (id: string) => (agg[id] ??= { n: 0, total: 0, aktif: 0 });
+  const hariIni = new Date(t + 7 * 3600_000).toISOString().slice(0, 10); // tanggal WIB
+  type Agg = { n: number; total: number; aktif: number; macet: number; menunggu: number; rendah: number; sebaran: number[] };
+  const agg: Record<string, Agg> = {};
+  const a = (id: string) => (agg[id] ??= { n: 0, total: 0, aktif: 0, macet: 0, menunggu: 0, rendah: 0, sebaran: [0, 0, 0, 0, 0] });
+  let kirimHariIni = 0;
   for (const l of logs) {
-    a(l.kuis_id).n++;
-    a(l.kuis_id).total += Number(l.skor);
+    const g = a(l.kuis_id), skor = Number(l.skor);
+    g.n++;
+    g.total += skor;
+    if (hitungMenunggu(l.detail)) g.menunggu++;
+    if (skor < 55) g.rendah++;
+    // sebaran huruf mutu: A ≥85, B 70–84, C 55–69, D 40–54, E <40
+    g.sebaran[skor >= 85 ? 0 : skor >= 70 ? 1 : skor >= 55 ? 2 : skor >= 40 ? 3 : 4]++;
+    if (new Date(ms(l.waktu_kirim) + 7 * 3600_000).toISOString().slice(0, 10) === hariIni) kirimHariIni++;
   }
-  for (const s of sesi) if (ms(s.batas) + TOLERANSI_KIRIM_DETIK * 1000 > t) a(s.kuis_id).aktif++;
+  for (const s of sesi) {
+    if (ms(s.batas) + TOLERANSI_KIRIM_DETIK * 1000 > t) a(s.kuis_id).aktif++;
+    else a(s.kuis_id).macet++;
+  }
+  const kosong: Agg = { n: 0, total: 0, aktif: 0, macet: 0, menunggu: 0, rendah: 0, sebaran: [0, 0, 0, 0, 0] };
   return {
     nama_dosen: await namaDosen(),
     sekarang: iso(sekarang()),
+    kirim_hari_ini: kirimHariIni,
     kuis: kuis.map((k) => {
-      const g = agg[k.id] ?? { n: 0, total: 0, aktif: 0 };
+      const g = agg[k.id] ?? kosong;
       return {
         ...k,
         jumlah_soal: nSoal[k.id] ?? 0,
         peserta: g.n,
         rata: g.n ? bulat(g.total / g.n) : null,
         mengerjakan: g.aktif,
+        macet: g.macet,
+        esai_menunggu: g.menunggu,
+        rendah: g.rendah,
+        sebaran: g.sebaran,
         status: statusKuis(k),
       };
     }),
@@ -748,6 +876,8 @@ async function aksiSoal(d: any) {
       opsi: s.opsi ?? [],
       kunci: s.kunci,
       bobot: Number(s.bobot),
+      gambar: s.gambar ?? null,
+      pembahasan: s.pembahasan ?? "",
     })),
   };
 }
@@ -760,11 +890,75 @@ async function aksiStatus(d: any) {
   return { id, aktif };
 }
 
+/** Path file di bucket gambar dari tautan publiknya (null bila bukan gambar bucket ini). */
+function pathGambar(url: any): string | null {
+  const m = String(url ?? "").match(new RegExp(`/storage/v1/object/public/${BUCKET_GAMBAR}/([\\w./-]+)$`));
+  return m && !m[1].includes("..") ? m[1] : null;
+}
 async function aksiHapus(d: any) {
   const id = normKuisId(d?.id);
   if (!(await ambilKuis(id))) gagal("Kuis tidak ditemukan.");
+  const gambar = [...new Set((await ambilSoal(id)).map((s) => s.gambar).filter(Boolean))];
   await q(db().from("kuis").delete().eq("id", id));
+  // Hapus gambar yang tidak dipakai kuis lain (salinan kuis memakai tautan yang sama).
+  if (gambar.length) {
+    try {
+      const dipakai = new Set((await q(db().from("soal").select("gambar").in("gambar", gambar))).map((r: any) => r.gambar));
+      const hapus = gambar.filter((g) => !dipakai.has(g)).map(pathGambar).filter(Boolean);
+      if (hapus.length) await db().storage.from(BUCKET_GAMBAR).remove(hapus);
+    } catch (e) {
+      console.error("Gagal membersihkan gambar:", e);
+    }
+  }
   return { id };
+}
+
+/** Unggah gambar soal (data URL base64) ke Storage, kembalikan tautan publiknya. */
+async function aksiUnggahGambar(d: any) {
+  const m = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(d?.data ?? ""));
+  if (!m) gagal("Format gambar tidak didukung. Gunakan PNG, JPG, WEBP, atau GIF.");
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  } catch {
+    gagal("Data gambar rusak.");
+  }
+  if (bytes.length > MAKS_GAMBAR) gagal("Ukuran gambar maksimal 1,5 MB.");
+  // Pastikan isi file benar-benar gambar sesuai jenisnya (bukan file lain yang diganti nama).
+  const awal = (n: number) => Array.from(bytes.slice(0, n));
+  const cocok = {
+    png: () => awal(4).join() === "137,80,78,71",
+    jpeg: () => awal(3).join() === "255,216,255",
+    gif: () => String.fromCharCode(...awal(4)) === "GIF8",
+    webp: () => String.fromCharCode(...awal(4)) === "RIFF" && String.fromCharCode(...Array.from(bytes.slice(8, 12))) === "WEBP",
+  }[m[1] as "png" | "jpeg" | "gif" | "webp"];
+  if (!cocok()) gagal("Isi file tidak sesuai dengan format gambarnya.");
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const path = `${iso(sekarang()).slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await db().storage.from(BUCKET_GAMBAR).upload(path, bytes, { contentType: `image/${m[1]}`, upsert: false });
+  if (error) {
+    if (/bucket not found|not found/i.test(String(error.message ?? ""))) gagal(PESAN_MIGRASI);
+    throw error;
+  }
+  const { data } = db().storage.from(BUCKET_GAMBAR).getPublicUrl(path);
+  return { url: data.publicUrl };
+}
+
+/** Waktu tambahan untuk satu mahasiswa yang belum mengirim (mis. koneksi terputus). */
+async function aksiTambahWaktu(d: any) {
+  const id = normKuisId(d?.id);
+  const nim = normNim(d?.nim);
+  const menit = Math.round(Number(d?.menit));
+  if (!Number.isFinite(menit) || menit < 1 || menit > 180) gagal("Waktu tambahan harus 1–180 menit.");
+  const sesi = await q(db().from("sesi").select("*").eq("kuis_id", id).eq("nim", nim).maybeSingle());
+  if (!sesi) gagal("Mahasiswa ini belum memulai kuis (atau sudah di-reset).");
+  if (sesi.selesai) gagal("Mahasiswa ini sudah mengirim jawaban.");
+  if (!("tambahan_menit" in sesi)) gagal(PESAN_MIGRASI);
+  // Jika waktunya sudah habis, tambahan dihitung dari sekarang.
+  const batas = new Date(Math.max(ms(sesi.batas), Date.now()) + menit * 60_000);
+  const tambahan = Number(sesi.tambahan_menit ?? 0) + menit;
+  await q(db().from("sesi").update({ batas: iso(batas), tambahan_menit: tambahan }).eq("id", sesi.id));
+  return { nim, nama: sesi.nama, batas: iso(batas), tambahan_menit: tambahan };
 }
 
 async function aksiHasil(d: any) {
@@ -773,18 +967,20 @@ async function aksiHasil(d: any) {
   if (!k) gagal("Kuis tidak ditemukan.");
   const logs = await ambilSemua(() =>
     db().from("log_jawaban")
-      .select("id,nim,nama,skor,benar,jumlah,poin,poin_maks,mulai,waktu_kirim,durasi_detik,otomatis")
+      .select("id,nim,nama,skor,benar,jumlah,poin,poin_maks,mulai,waktu_kirim,durasi_detik,otomatis,pindah_tab,detail")
       .eq("kuis_id", id).order("waktu_kirim").order("id")
   );
   const sesi = await ambilSemua(() =>
-    db().from("sesi").select("id,nim,nama,mulai,batas").eq("kuis_id", id).is("selesai", null).order("mulai").order("id")
+    db().from("sesi").select("id,nim,nama,mulai,batas,pindah_tab,tambahan_menit,terakhir").eq("kuis_id", id).is("selesai", null).order("mulai").order("id")
   );
   const nSoal = await hitungSoal([id]);
   const skor = logs.map((l) => Number(l.skor));
   const t = Date.now();
   return {
     kuis: { ...k, jumlah_soal: nSoal[id] ?? 0, status: statusKuis(k) },
-    peserta: logs.map((l) => ({ ...l, skor: Number(l.skor), poin: Number(l.poin), poin_maks: Number(l.poin_maks) })),
+    peserta: logs.map(({ detail, ...l }) => ({
+      ...l, skor: Number(l.skor), poin: Number(l.poin), poin_maks: Number(l.poin_maks), esai_menunggu: hitungMenunggu(detail),
+    })),
     belum_kirim: sesi.map((s) => ({
       ...s,
       habis: ms(s.batas) + TOLERANSI_KIRIM_DETIK * 1000 < t,
@@ -823,8 +1019,8 @@ async function aksiAnalisis(d: any) {
   const urut = logs.slice().sort((a, b) => Number(b.skor) - Number(a.skor));
   const g = n >= 2 ? Math.max(1, Math.round(n * 0.27)) : 0;
   const atas = urut.slice(0, g), bawah = urut.slice(n - g);
-  const benarLog = (s: any, l: any) => benarDenganKoreksi(s, l.jawaban ?? {}, l.koreksi ?? null);
-  const benarDi = (kel: any[], s: any) => kel.filter((l) => benarLog(s, l)).length;
+  const skorLog = (s: any, l: any) => skorButir(s, l.jawaban ?? {}, l.koreksi ?? null) ?? 0;
+  const benarDi = (kel: any[], s: any) => kel.reduce((n, l) => n + skorLog(s, l), 0);
 
   const hasil = soal.map((s, i) => {
     const sid = String(s.id);
@@ -845,7 +1041,7 @@ async function aksiAnalisis(d: any) {
         kosong++;
         continue;
       }
-      if (benarLog(s, l)) benar++;
+      benar += skorLog(s, l);
       if (s.jenis === "PG" && sebaran[v]) sebaran[v].jumlah++;
       else if (s.jenis === "PGK" && Array.isArray(v)) v.forEach((j: number) => sebaran[j] && sebaran[j].jumlah++);
       else if (s.jenis === "BS") sebaran[v ? 0 : 1].jumlah++;
@@ -865,9 +1061,10 @@ async function aksiAnalisis(d: any) {
       id: s.id,
       jenis: s.jenis,
       teks: s.teks,
+      gambar: s.gambar ?? null,
       bobot: Number(s.bobot),
       kunci: s.kunci,
-      benar,
+      benar: bulat(benar),
       kosong,
       p: bulat(p, 3),
       d: bulat(dv, 3),
@@ -881,11 +1078,11 @@ async function aksiAnalisis(d: any) {
 
 async function aksiPantau() {
   const sesi = await ambilSemua(() =>
-    db().from("sesi").select("id,kuis_id,nim,nama,mulai,batas").is("selesai", null).order("mulai").order("id")
+    db().from("sesi").select("id,kuis_id,nim,nama,mulai,batas,pindah_tab,tambahan_menit,terakhir").is("selesai", null).order("mulai").order("id")
   );
   const sejak = iso(new Date(Date.now() - 60 * 60_000));
   const baru = await ambilSemua(() =>
-    db().from("log_jawaban").select("id,kuis_id,nim,nama,skor,waktu_kirim,otomatis")
+    db().from("log_jawaban").select("id,kuis_id,nim,nama,skor,waktu_kirim,otomatis,pindah_tab")
       .gte("waktu_kirim", sejak).order("waktu_kirim", { ascending: false }).order("id")
   );
   const ids = [...new Set([...sesi, ...baru].map((x) => x.kuis_id))];
@@ -902,6 +1099,7 @@ async function aksiPantau() {
         judul: judul[s.kuis_id] ?? s.kuis_id,
         sisa_detik: sisa,
         status: sisa > 0 ? "mengerjakan" : sisa > -TOLERANSI_KIRIM_DETIK ? "mengirim" : "habis",
+        terhubung: !!s.terakhir && t.getTime() - ms(s.terakhir) < TERHUBUNG_DETIK * 1000,
       };
     }),
     selesai: baru.map((l) => ({ ...l, skor: Number(l.skor), judul: judul[l.kuis_id] ?? l.kuis_id })),
@@ -946,6 +1144,7 @@ async function aksiJawaban(d: any) {
     mahasiswa: {
       nama: log.nama, nim: log.nim, skor: Number(log.skor), poin: Number(log.poin), poin_maks: Number(log.poin_maks),
       benar: log.benar, jumlah: log.jumlah, waktu_kirim: log.waktu_kirim, durasi_detik: log.durasi_detik, otomatis: log.otomatis,
+      pindah_tab: Number(log.pindah_tab ?? 0), esai_menunggu: hitungMenunggu(log.detail),
     },
     bisa_koreksi: "koreksi" in log,
     soal: soal.map((s, i) => {
@@ -953,9 +1152,11 @@ async function aksiJawaban(d: any) {
       const v = jw[sid] ?? null;
       return {
         id: s.id, no: i + 1, jenis: s.jenis, teks: s.teks, opsi: s.opsi ?? [], kunci: s.kunci, bobot: Number(s.bobot),
+        gambar: s.gambar ?? null, pembahasan: s.pembahasan ?? "",
         jawaban: v,
         otomatis_benar: jawabanBenar(s, v),
-        koreksi: typeof kx[sid] === "boolean" ? kx[sid] : null,
+        koreksi: typeof kx[sid] === "boolean" || typeof kx[sid] === "number" ? kx[sid] : null,
+        skor: skorButir(s, jw, kx),
         benar: benarDenganKoreksi(s, jw, kx),
       };
     }),
@@ -971,9 +1172,18 @@ async function aksiKoreksi(d: any) {
   if (!log) gagal("Jawaban mahasiswa ini tidak ditemukan (mungkin sudah di-reset).");
   if (!("koreksi" in log)) gagal(PESAN_MIGRASI);
   const soal = await ambilSoal(id);
-  if (!soal.some((s) => String(s.id) === sid)) gagal("Soal tidak ditemukan.");
+  const s = soal.find((x) => String(x.id) === sid);
+  if (!s) gagal("Soal tidak ditemukan.");
   const koreksi = { ...(log.koreksi ?? {}) };
-  if (d?.nilai === true || d?.nilai === false) koreksi[sid] = d.nilai;
+  if (s.jenis === "ES") {
+    // Esai: dosen memberi poin 0..bobot; disimpan sebagai pecahan agar tetap benar bila bobot diubah.
+    if (d?.poin === null || d?.poin === undefined || d?.poin === "") delete koreksi[sid];
+    else {
+      const b = Number(s.bobot) || 1, p = Number(String(d.poin).replace(",", "."));
+      if (!Number.isFinite(p) || p < 0 || p > b) gagal(`Nilai esai harus antara 0 dan ${bulat(b)}.`);
+      koreksi[sid] = bulat(p / b, 6);
+    }
+  } else if (d?.nilai === true || d?.nilai === false) koreksi[sid] = d.nilai;
   else delete koreksi[sid];
   const n = nilai(soal, log.jawaban ?? {}, koreksi);
   await q(db().from("log_jawaban").update({ ...n, koreksi }).eq("id", log.id));
@@ -1058,6 +1268,8 @@ async function dosen(args: any, ip: string) {
     case "koreksi": return await aksiKoreksi(d);
     case "tambahKunci": return await aksiTambahKunci(d);
     case "cadangan": return await aksiCadangan();
+    case "tambahWaktu": return await aksiTambahWaktu(d);
+    case "unggahGambar": return await aksiUnggahGambar(d);
   }
   gagal("Aksi tidak dikenal.");
 }
@@ -1087,6 +1299,7 @@ async function tangani(req: Request): Promise<Response> {
     switch (body?.fn) {
       case "info": hasil = await info(args); break;
       case "mulai": hasil = await mulai(args); break;
+      case "lapor": hasil = await lapor(args); break;
       case "kirim": hasil = await kirim(args); break;
       case "nilaiSaya": hasil = await nilaiSaya(args); break;
       case "masuk": hasil = await masuk(args, ipKlien(req)); break;
@@ -1098,7 +1311,11 @@ async function tangani(req: Request): Promise<Response> {
     if (e instanceof Galat) return json({ err: e.message });
     console.error("Kesalahan server:", e);
     const pesanE = String((e as any)?.message ?? "");
-    if (["PGRST204", "42703"].includes((e as any)?.code) || /column .* does not exist|Could not find the '.*' column/i.test(pesanE)) {
+    const kodeE = (e as any)?.code;
+    if (
+      ["PGRST204", "42703"].includes(kodeE) || /column .* does not exist|Could not find the '.*' column/i.test(pesanE) ||
+      (kodeE === "23514" && /soal_jenis_check/.test(pesanE)) || /bucket not found/i.test(pesanE)
+    ) {
       return json({ err: PESAN_MIGRASI });
     }
     const kode = String((e as any)?.code ?? (e as any)?.name ?? "").replace(/[^\w-]/g, "").slice(0, 20);

@@ -25,18 +25,22 @@ create table if not exists public.kuis (
 );
 
 -- ---------- Soal ----------
--- jenis: PG (pilihan ganda), PGK (kunci ganda), BS (benar/salah), IS (isian singkat)
--- opsi : array teks pilihan (PG/PGK), kosong untuk BS/IS
--- kunci: PG = indeks (0,1,..), PGK = array indeks, BS = true/false, IS = "jawaban1;jawaban2"
+-- jenis: PG (pilihan ganda), PGK (kunci ganda), BS (benar/salah), IS (isian singkat),
+--        ES (esai, dinilai manual oleh dosen)
+-- opsi : array teks pilihan (PG/PGK), kosong untuk BS/IS/ES
+-- kunci: PG = indeks (0,1,..), PGK = array indeks, BS = true/false, IS = "jawaban1;jawaban2",
+--        ES = pedoman penilaian untuk dosen (teks, boleh kosong)
 create table if not exists public.soal (
   id       bigint generated always as identity primary key,
   kuis_id  text not null references public.kuis(id) on delete cascade,
   no       integer not null,
-  jenis    text not null check (jenis in ('PG','PGK','BS','IS')),
+  jenis    text not null constraint soal_jenis_check check (jenis in ('PG','PGK','BS','IS','ES')),
   teks     text not null,
   opsi     jsonb not null default '[]'::jsonb,
   kunci    jsonb not null,
   bobot    numeric not null default 1 check (bobot > 0),
+  gambar   text,                                -- tautan gambar soal (Storage)
+  pembahasan text not null default '',          -- tampil setelah kuis ditutup
   unique (kuis_id, no)
 );
 
@@ -51,6 +55,9 @@ create table if not exists public.sesi (
   mulai    timestamptz not null default now(),
   batas    timestamptz not null,
   selesai  timestamptz,
+  pindah_tab     integer not null default 0,   -- berapa kali keluar halaman ujian
+  tambahan_menit integer not null default 0,   -- waktu tambahan dari dosen
+  terakhir       timestamptz,                  -- sinyal terakhir dari perangkat
   unique (kuis_id, nim)          -- satu NIM hanya sekali per kuis
 );
 
@@ -73,6 +80,7 @@ create table if not exists public.log_jawaban (
   waktu_kirim   timestamptz not null default now(),
   durasi_detik  integer not null default 0,
   otomatis      boolean not null default false,
+  pindah_tab    integer not null default 0,
   unique (kuis_id, nim)          -- satu NIM hanya sekali per kuis
 );
 
@@ -104,6 +112,14 @@ revoke all on public.kuis, public.soal, public.sesi, public.log_jawaban, public.
 grant usage on schema public to service_role;
 grant all on public.kuis, public.soal, public.sesi, public.log_jawaban, public.config to service_role;
 grant usage, select on all sequences in schema public to service_role;
+
+-- ---------- Storage gambar soal ----------
+-- Bucket publik tanpa kebijakan: gambar dibaca lewat tautannya, unggahan
+-- hanya lewat Edge Function (service role).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('gambar-soal', 'gambar-soal', true, 2097152,
+        array['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+on conflict (id) do nothing;
 
 
 -- =====================================================================

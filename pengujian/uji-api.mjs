@@ -174,6 +174,70 @@ let SESI, PERANGKAT;
   await dosen("hapusKuis", { id: KN }); lulus("tampil nilai: setelah ditutup / tidak ditampilkan + nilaiSaya"); }
 { const h = await ok("nilaiSaya", { kuis: K, nama: "Ali Akbar", nim: "2301001" }); assert.equal(h.tampil, true); assert.equal(typeof h.skor, "number"); lulus("nilaiSaya (tampil segera) mengembalikan skor"); }
 
+// ===== versi 3: gambar, esai, pindah tab, waktu tambahan, pembahasan =====
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+let GAMBAR;
+{ const r = await dosen("unggahGambar", { data: PNG }); assert.match(r.url, /\/storage\/v1\/object\/public\/gambar-soal\/\d{4}-\d\d\/[0-9a-f-]{36}\.png$/);
+  const f = await fetch(r.url); assert.equal(f.status, 200); assert.equal(f.headers.get("content-type"), "image/png"); GAMBAR = r.url;
+  const e1 = await api("dosen", { pin: PIN, aksi: "unggahGambar", data: { data: "data:image/png;base64," + btoa("<html>bukan gambar</html>") } }); assert.match(e1.err, /tidak sesuai/);
+  const e2 = await api("dosen", { pin: PIN, aksi: "unggahGambar", data: { data: "data:image/svg+xml;base64,PHN2Zz4=" } }); assert.match(e2.err, /tidak didukung/);
+  const e3 = await api("unggahGambar", { data: PNG }); assert.match(e3.err, /tidak dikenal/);
+  lulus("unggah gambar soal: PNG diterima & tersaji; file palsu/SVG ditolak; mahasiswa tidak bisa unggah"); }
+const soalV3 = [
+  { jenis: "PG", teks: "Lihat gambar. Huruf apakah ini?", opsi: ["Alif", "Ba", "Ta"], kunci: 1, bobot: 1, gambar: GAMBAR, pembahasan: "Huruf ba bertitik satu di bawah." },
+  { jenis: "ES", teks: "Jelaskan pengertian hadis sahih.", opsi: [], kunci: "Sanad bersambung, perawi adil & dhabith, tanpa syadz dan illat.", bobot: 4 },
+];
+const { id: K3 } = await dosen("simpanKuis", { judul: "Kuis V3", durasi_menit: 10, aktif: true, soal: soalV3 });
+{ const e = await api("dosen", { pin: PIN, aksi: "simpanKuis", data: { judul: "x", durasi_menit: 5, soal: [{ ...soalV3[0], gambar: "javascript:alert(1)" }] } }); assert.match(e.err, /tautan gambar tidak valid/);
+  const s = await dosen("soal", { id: K3 }); assert.equal(s.soal[0].gambar, GAMBAR); assert.equal(s.soal[0].pembahasan, soalV3[0].pembahasan); assert.equal(s.soal[1].jenis, "ES"); assert.equal(s.soal[1].kunci, soalV3[1].kunci);
+  lulus("simpan kuis berisi gambar, pembahasan, dan soal esai (tautan berbahaya ditolak)"); }
+const m3 = await ok("mulai", { kuis: K3, nama: "Hana", nim: "2302001" });
+{ const pg = m3.soal.find((s) => s.jenis === "PG"), es = m3.soal.find((s) => s.jenis === "ES");
+  assert.equal(pg.gambar, GAMBAR); assert.deepEqual(es.opsi, []); assert.ok(!("kunci" in es) && !("pembahasan" in pg)); assert.equal(m3.pindah_tab, 0);
+  lulus("paket mahasiswa: gambar ikut, esai tanpa pilihan, tanpa kunci/pedoman/pembahasan"); }
+{ const r1 = await ok("lapor", { sesi: m3.sesi, token: m3.token, pindah: 2 }); assert.equal(r1.selesai, false); assert.ok(r1.sisa_detik > 590);
+  await ok("lapor", { sesi: m3.sesi, token: m3.token, pindah: 1 });
+  const e = await api("lapor", { sesi: m3.sesi, token: "salah", pindah: 50 }); assert.match(e.err, /tidak valid/);
+  const p = await dosen("pantau"); const x = p.mengerjakan.find((y) => y.nim === "2302001"); assert.equal(x.pindah_tab, 2); assert.equal(x.terhubung, true);
+  const pp = await ok("mulai", { kuis: K3, nama: "Hana", nim: "2302001" }); assert.equal(pp.pindah_tab, 2);
+  lulus("lapor: pindah tab tercatat (tidak bisa berkurang), Pantau menampilkan pindah tab & status terhubung"); }
+{ const r = await dosen("tambahWaktu", { id: K3, nim: "2302001", menit: 10 }); assert.equal(r.tambahan_menit, 10);
+  const l = await ok("lapor", { sesi: m3.sesi, token: m3.token, pindah: 2 }); assert.ok(l.sisa_detik > 1180 && l.sisa_detik <= 1200, "sisa " + l.sisa_detik); assert.equal(l.tambahan_menit, 10);
+  const e = await api("dosen", { pin: PIN, aksi: "tambahWaktu", data: { id: K3, nim: "2302001", menit: 0 } }); assert.match(e.err, /1–180/);
+  lulus("waktu tambahan 10 menit → batas mahasiswa bertambah (terbaca lewat lapor)"); }
+{ const pg = m3.soal.find((s) => s.jenis === "PG"), es = m3.soal.find((s) => s.jenis === "ES");
+  const h = await ok("kirim", { sesi: m3.sesi, token: m3.token, pindah: 3, jawaban: { [pg.id]: 1, [es.id]: "  Hadis yang sanadnya bersambung.  " } });
+  assert.equal(h.skor, 20); assert.equal(h.esai_menunggu, 1); assert.equal(h.pembahasan, null);
+  const hs = await dosen("hasil", { id: K3 }); const ps = hs.peserta[0]; assert.equal(ps.pindah_tab, 3); assert.equal(ps.esai_menunggu, 1); assert.ok(!("detail" in ps));
+  const d = await dosen("data"); const kd = d.kuis.find((k) => k.id === K3); assert.equal(kd.esai_menunggu, 1); assert.equal(kd.sebaran.reduce((a, b) => a + b, 0), 1); assert.equal(kd.sebaran[4], 1); assert.equal(kd.rendah, 1);
+  const e = await api("dosen", { pin: PIN, aksi: "tambahWaktu", data: { id: K3, nim: "2302001", menit: 5 } }); assert.match(e.err, /sudah mengirim/);
+  lulus("kirim dengan esai: nilai sementara 20, esai menunggu, pindah tab ikut tercatat; data beranda (sebaran, perlu perhatian)"); }
+{ const j = await dosen("jawaban", { id: K3, nim: "2302001" }); const es = j.soal.find((s) => s.jenis === "ES");
+  assert.equal(es.jawaban, "Hadis yang sanadnya bersambung."); assert.equal(es.skor, null); assert.equal(j.mahasiswa.esai_menunggu, 1); assert.equal(j.mahasiswa.pindah_tab, 3);
+  const k1 = await dosen("koreksi", { id: K3, nim: "2302001", soal_id: es.id, poin: "3" }); assert.equal(k1.mahasiswa.skor, 80); assert.equal(k1.soal[1].skor, 0.75); assert.equal(k1.mahasiswa.esai_menunggu, 0);
+  const e = await api("dosen", { pin: PIN, aksi: "koreksi", data: { id: K3, nim: "2302001", soal_id: es.id, poin: 5 } }); assert.match(e.err, /antara 0 dan 4/);
+  const a = await dosen("analisis", { id: K3 }); assert.equal(a.soal[1].p, 0.75);
+  const k2 = await dosen("koreksi", { id: K3, nim: "2302001", soal_id: es.id, poin: 4 }); assert.equal(k2.mahasiswa.skor, 100); assert.equal(k2.mahasiswa.benar, 2);
+  lulus("nilai esai manual: 3/4 → skor 80, 4/4 → 100; di luar rentang ditolak; analisis memakai nilai esai"); }
+{ const m = await ok("mulai", { kuis: K3, nama: "Irfan", nim: "2302002" });
+  await uji("geser?nim=2302002&detik=-200");
+  const e = await api("mulai", { kuis: K3, nama: "Irfan", nim: "2302002" }); assert.match(e.err, /sudah habis/);
+  const p = await dosen("pantau"); assert.equal(p.mengerjakan.find((y) => y.nim === "2302002").status, "habis");
+  await dosen("tambahWaktu", { id: K3, nim: "2302002", menit: 5 });
+  const r = await ok("mulai", { kuis: K3, nama: "Irfan", nim: "2302002" }); assert.equal(r.sesi, m.sesi); assert.ok(r.lanjut); assert.ok(r.sisa_detik > 290 && r.sisa_detik <= 300);
+  const h = await ok("kirim", { sesi: r.sesi, token: r.token, jawaban: {} }); assert.equal(h.skor, 0); assert.equal(h.esai_menunggu, 0);
+  lulus("waktu habis karena koneksi putus → dosen beri 5 menit → mahasiswa bisa melanjutkan & mengirim"); }
+{ await dosen("status", { id: K3, aktif: false });
+  const h = await ok("nilaiSaya", { kuis: K3, nama: "Hana", nim: "2302001" }); assert.equal(h.pembahasan.length, 2);
+  assert.equal(h.pembahasan[0].jawaban_anda, "B. Ba"); assert.equal(h.pembahasan[0].pembahasan, soalV3[0].pembahasan); assert.equal(h.pembahasan[0].gambar, GAMBAR);
+  assert.equal(h.pembahasan[1].jawaban_anda, "Hadis yang sanadnya bersambung."); assert.equal(h.pembahasan[1].pembahasan, "");
+  const teks = JSON.stringify(h); assert.ok(!/kunci|Sanad bersambung, perawi/.test(teks), "kunci/pedoman bocor");
+  lulus("pembahasan tampil setelah kuis ditutup (jawaban sendiri + pembahasan, tanpa kunci/pedoman)"); }
+{ const salin = await dosen("simpanKuis", { judul: "Salinan V3", durasi_menit: 5, soal: soalV3 });
+  await dosen("hapusKuis", { id: K3 }); assert.equal((await uji("berkas")).length, 1, "gambar masih dipakai salinan");
+  await dosen("hapusKuis", { id: salin.id }); assert.equal((await uji("berkas")).length, 0, "gambar ikut terhapus");
+  lulus("hapus kuis membersihkan gambar yang tidak dipakai kuis lain"); }
+
 // cadangan
 { const c = await dosen("cadangan"); assert.equal(c.aplikasi, "kuis-online-stain"); assert.ok(c.kuis.some((k) => k.id === K)); assert.ok(c.soal.length >= 4); assert.ok(c.nilai.length >= 3);
   assert.ok(!JSON.stringify(c).includes('"token"')); lulus("cadangan berisi kuis, soal, nilai (tanpa token sesi)"); }

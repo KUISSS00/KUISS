@@ -118,6 +118,21 @@ Lakukan **berurutan**:
 Bila langkah 1 terlewat, panel dosen menampilkan pesan *"Database perlu diperbarui…"* saat
 menyimpan kuis atau mengoreksi jawaban; halaman mahasiswa tetap berjalan.
 
+### Pembaruan versi 3 (WAJIB, setelah versi 2)
+Versi 3 menambah soal esai, gambar di soal, catatan pindah tab, waktu tambahan, dan pembahasan.
+Lakukan **berurutan**:
+1. Bila `migrasi-02.sql` belum pernah dijalankan, jalankan dulu (lihat di atas).
+2. Supabase → **SQL Editor** → **New query** → tempel seluruh isi `supabase/migrasi-03.sql` →
+   **Run**. Aman dijalankan berkali-kali. Skrip ini juga membuat tempat penyimpanan gambar
+   (*Storage bucket* `gambar-soal`, publik untuk dibaca, tanpa izin unggah dari luar; unggah hanya
+   lewat server).
+3. Supabase → **Edge Functions → api → Code** → hapus semua → tempel isi terbaru
+   `supabase/functions/api/index.ts` → **Deploy**.
+4. Login ulang di panel dosen.
+
+Bila langkah 2 terlewat, kuis lama tetap jalan, tetapi menyimpan soal esai/gambar menampilkan
+pesan *"Database perlu diperbarui…"*.
+
 ### Supabase gratis bisa "tertidur"
 Project Supabase gratis **dijeda otomatis bila sekitar 7 hari tidak dipakai** (misalnya libur
 semester). Tanda-tandanya: halaman tidak bisa terhubung ke server.
@@ -156,7 +171,17 @@ Satu NIM hanya sekali per kuis (dijaga constraint unik di database).
 
 **Jenis soal:** PG (pilihan ganda), PGK (kunci ganda, nilai penuh bila semua tepat), BS
 (benar/salah), IS (isian singkat; jawaban diterima dipisah `;`, tidak peka huruf besar/kecil
-dan titik akhir). Bobot per soal.
+dan titik akhir), ES (esai; dinilai manual oleh dosen di layar rincian jawaban, 0 sampai bobot
+soal; selama belum dinilai mahasiswa melihat "nilai sementara"). Bobot per soal. Setiap soal
+boleh diberi **gambar** (diagram, kaligrafi, tabel; PNG/JPG/WebP/GIF, otomatis diperkecil) dan
+**pembahasan** yang tampil untuk mahasiswa setelah kuis ditutup (tanpa kunci jawaban).
+
+**Versi 3:** mode HP satu soal per layar (Sebelumnya/Berikutnya, peta nomor, geser kiri/kanan);
+catatan berapa kali mahasiswa meninggalkan halaman ujian (tampil di Pantau, Hasil, dan rincian
+jawaban; catatan ini dari browser sehingga bisa diakali, gunakan sebagai petunjuk, bukan bukti);
+status koneksi mahasiswa; tombol **Waktu** di Pantau/Hasil untuk menambah waktu per mahasiswa;
+Beranda dosen padat (sedang mengerjakan, sebaran nilai A–E, "perlu perhatian"); menu dosen di
+sidebar (di HP menjadi laci lewat tombol ☰).
 
 **Dosen:** login PIN (tampil/sembunyi; jeda 1,5 detik bila salah; 10 kali salah dari satu jaringan
 mengunci jaringan itu 15 menit, sedangkan perangkat yang pernah login tidak ikut terkunci; setelah
@@ -200,7 +225,9 @@ ANSWER: Mustalah Hadis; Musthalah al-Hadits
 - API: `POST {SUPABASE_URL}/functions/v1/api` dengan body `{fn, args}`; respons `{ok: …}` atau
   `{err: "pesan"}` (HTTP 200). Fungsi: `info`, `mulai`, `kirim`, `nilaiSaya`, `masuk(pin, perangkat)`,
   `dosen(token | pin, aksi, data)`. Aksi dosen: `data, simpanKuis, soal, status, hapusKuis, hasil,
-  analisis, pantau, reset, rekap, pengaturan, jawaban, koreksi, tambahKunci, cadangan`.
+  analisis, pantau, reset, rekap, pengaturan, jawaban, koreksi, tambahKunci, cadangan,
+  unggahGambar, tambahWaktu`. Fungsi mahasiswa `lapor` (setiap 30 detik) mencatat sinyal koneksi
+  dan jumlah pindah tab serta mengambil batas waktu terbaru.
 - PIN disimpan sebagai `sha256('stain:' + PIN huruf besar)` di tabel `config`. Token sesi dan
   tanda perangkat ditandatangani HMAC dengan kunci turunan hash PIN (tanpa tabel tambahan), jadi
   **mengganti PIN otomatis mengakhiri semua login** di perangkat lain.
@@ -213,8 +240,8 @@ ANSWER: Mustalah Hadis; Musthalah al-Hadits
 ```bash
 cd pengujian && npm install && npx playwright install chromium
 node server.mjs &          # server uji + database tiruan di http://localhost:8787
-node uji-api.mjs           # 45 uji API (paginasi, race condition, token & kunci PIN, koreksi, tampil nilai)
-node uji-e2e.mjs           # 73 uji Playwright: dosen + mahasiswa laptop & HP
+node uji-api.mjs           # 55 uji API (paginasi, race condition, token & kunci PIN, koreksi, esai, gambar, waktu tambahan)
+node uji-e2e.mjs           # 101 uji Playwright: dosen + mahasiswa laptop & HP
 ```
 Uji terhadap Supabase asli: `BASE_SUPABASE=https://xxx.supabase.co ANON=eyJ... PIN=... node uji-supabase.mjs`
 (membuat kuis uji lalu menghapusnya kembali).
