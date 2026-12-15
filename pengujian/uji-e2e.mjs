@@ -17,6 +17,13 @@ const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await uji("awal");
 const browser = await chromium.launch();
+// tur panduan dimatikan untuk uji biasa; konteks dengan { __tur: true } menguji tur
+const bukaKonteks = browser.newContext.bind(browser);
+browser.newContext = async (o = {}) => {
+  const { __tur, ...opsi } = o; const c = await bukaKonteks(opsi);
+  if (!__tur) await c.addInitScript(() => { try { localStorage.setItem("stain-tur-semua", "1"); } catch (e) { /* abaikan */ } });
+  return c;
+};
 const galatKonsol = [];
 function pantauKonsol(page, nama) {
   page.on("console", (m) => { if (m.type() === "error") galatKonsol.push(`[${nama}] ${m.text()}`); });
@@ -465,25 +472,99 @@ await d.fill("#inPin", "Baru2026"); await d.click("#btnMasuk");
 await d.waitForSelector("#vApp:not([hidden]) #pNama");
 cek(true, "login dengan PIN baru");
 
-// ====================== DOSEN: panduan ======================
-cek(await d.isVisible('#nav [data-hal="panduan"]'), "menu Panduan ada di sidebar");
-await d.click("#tBantu");
-await d.waitForSelector("#pd-pengaturan details[open]");
-cek((await d.textContent("#tJudul")) === "Panduan" && await d.locator("#pd-pengaturan.sorot").count() === 1, "tombol Panduan di bilah atas → membuka kotak sesuai halaman (Pengaturan)");
-cek(await d.locator(".alur button").count() === 5 && await d.locator(".pd").count() >= 10 && await d.locator(".tj").count() >= 6, "panduan: bilah alur 5 langkah, kotak fitur, dan tanya jawab");
-await d.click('.alur [data-loncat="pd-pantau"]');
-await d.waitForSelector("#pd-pantau details[open]");
-cek(true, "langkah alur diketuk → kotak penjelasan terbuka");
-await d.fill("#pdCari", "esai");
-const terlihat = await d.locator(".pd:not([hidden]), .tj:not([hidden])").count();
-cek(terlihat >= 2 && terlihat < await d.locator(".pd, .tj").count() && await d.isHidden("#pdSampul"), `cari "esai" → hanya kotak yang cocok (${terlihat})`);
-await d.fill("#pdCari", "qwertyzz");
-cek(await d.isVisible("#pdKosong"), "cari tanpa hasil → pesan jelas");
-await d.fill("#pdCari", "");
-await ss(d, "24-dosen-panduan");
-await d.click('#pd-pantau [data-pdke="pantau"]');
-await d.waitForSelector("#pAktif");
-cek((await d.textContent("#tJudul")) === "Pantau Ujian", "tombol di kotak panduan membuka menu terkait");
+// ====================== TUR PANDUAN INTERAKTIF ======================
+/** Jalankan tur sampai selesai; periksa setiap langkah punya judul dan sorotan yang terlihat. */
+async function jalankanTur(pg, label, ssDi = {}) {
+  await pg.waitForSelector(".tur-kotak");
+  const judul = [];
+  for (let i = 0; i < 40; i++) {
+    await jeda(380);
+    const st = await pg.evaluate(() => {
+      const k = document.querySelector(".tur-kotak"); if (!k) return null;
+      const s = document.querySelector(".tur-sorot"), r = s.getBoundingClientRect(), kr = k.getBoundingClientRect();
+      return { judul: k.querySelector("h3").textContent, no: k.querySelector(".tur-titik span").textContent, tengah: s.classList.contains("tengah"), w: r.width, h: r.height,
+        dalam: kr.left >= 0 && kr.top >= 0 && kr.right <= innerWidth + 1 && kr.bottom <= innerHeight + 1 };
+    });
+    if (!st) break;
+    if (!st.tengah && (st.w < 8 || st.h < 8)) throw new Error(`${label}: sorotan kosong pada "${st.judul}"`);
+    if (!st.dalam) throw new Error(`${label}: kotak panduan keluar layar pada "${st.judul}"`);
+    judul.push(st.judul);
+    for (const [kata, nama] of Object.entries(ssDi)) if (st.judul.includes(kata)) await pg.screenshot({ path: path.join(SS, nama + ".png") });
+    await pg.click(".tur-kotak [data-tur-lanjut]");
+  }
+  await pg.waitForSelector(".tur", { state: "detached" });
+  return judul;
+}
+const ctxT = await browser.newContext({ viewport: { width: 1366, height: 820 }, __tur: true });
+const dt = await ctxT.newPage(); pantauKonsol(dt, "dosen-tur");
+await dt.goto(BASE + "/dosen.html");
+await dt.fill("#inPin", "Baru2026"); await dt.click("#btnMasuk");
+await dt.waitForSelector("#vApp:not([hidden])");
+cek(await dt.locator('#nav [data-hal="panduan"]').count() === 0, "tidak ada menu baru: panduan berupa tur interaktif");
+const tBeranda = await jalankanTur(dt, "beranda", { "Perlu perhatian": "24-tur-dosen-beranda", "Menu utama": "24-tur-dosen-menu" });
+cek(tBeranda.length >= 12 && tBeranda[0].includes("Selamat datang") && tBeranda.includes("Perlu perhatian") && tBeranda.includes("Sebaran nilai"), `tur Beranda tampil otomatis saat login pertama (${tBeranda.length} langkah)`);
+cek(await dt.evaluate(() => localStorage.getItem("stain-tur-beranda")) === "1", "tur yang sudah dilihat ditandai di perangkat ini");
+await dt.reload(); await dt.waitForSelector("#vApp:not([hidden]) .ringkas"); await jeda(900);
+cek(await dt.locator(".tur").count() === 0, "muat ulang → tur tidak muncul lagi");
+await dt.click("#tBantu"); await dt.waitForSelector(".tur-kotak");
+await dt.keyboard.press("ArrowRight"); await jeda(300);
+cek((await dt.textContent(".tur-titik span")).startsWith("2/"), "tombol Panduan mengulang tur; panah kanan = lanjut");
+await dt.keyboard.press("Escape"); await dt.waitForSelector(".tur", { state: "detached" });
+cek(true, "Esc menutup tur");
+const turHal = async (hal, nama, minimal, siapkan) => {
+  if (siapkan) await siapkan(); else await dt.click(`[data-hal="${hal}"]`);
+  const j = await jalankanTur(dt, nama);
+  cek(j.length >= minimal, `tur ${nama} otomatis & lengkap (${j.length} langkah: ${j.slice(0, 3).join(", ")}…)`);
+};
+await turHal("pantau", "pantau", 4);
+await turHal("kuis", "kuis", 4);
+await turHal("kuis", "editor", 12, async () => { await dt.click(`[data-ubah="${KID}"]`); });
+await dt.click('#utama .kepala-hal [data-a="kembali"]'); await dt.waitForSelector(`[data-ubah="${KID}"]`);
+await turHal("hasil", "hasil", 7, async () => { await dt.click('[data-hal="hasil"]'); await dt.selectOption("#hPilih", KID); });
+await turHal("hasil", "jawaban", 4, async () => { await dt.click("#hIsi [data-detail]"); });
+await dt.click('[data-tur="j-nav"] [data-a="segar"]'); await dt.waitForSelector("#hIsi [data-detail]");
+await turHal("hasil", "analisis", 3, async () => { await dt.click('#utama [data-a="analisis"]'); });
+await turHal("rekap", "rekap", 5);
+await turHal("pengaturan", "pengaturan", 5);
+await dt.click('[data-hal="kuis"]'); await dt.waitForSelector(`[data-ubah="${KID}"]`); await jeda(700);
+cek(await dt.locator(".tur").count() === 0, "tur setiap halaman hanya otomatis sekali");
+await ctxT.close();
+// HP dosen: langkah tur untuk menu sidebar membuka laci menu, lalu menutupnya lagi
+{
+  const ctxHT = await browser.newContext({ ...devices["iPhone 13"], __tur: true });
+  const ht = await ctxHT.newPage(); pantauKonsol(ht, "dosen-hp-tur");
+  await ht.goto(BASE + "/dosen.html");
+  await ht.fill("#inPin", "Baru2026"); await ht.tap("#btnMasuk");
+  await ht.waitForSelector(".tur-kotak"); await ht.tap(".tur-kotak [data-tur-lanjut]"); await jeda(800);
+  cek((await ht.textContent(".tur-kotak h3")) === "Buat Kuis Baru" && await ht.locator("#sisi.buka").count() === 1, "HP dosen: tur membuka laci menu untuk menjelaskan sidebar");
+  await ht.tap(".tur-kotak [data-tur-lanjut]"); await jeda(700);
+  await ht.screenshot({ path: path.join(SS, "24-tur-dosen-hp-menu.png") });
+  for (let i = 0; i < 4; i++) { await ht.tap(".tur-kotak [data-tur-lanjut]"); await jeda(700); }
+  cek(await ht.locator("#sisi.buka").count() === 0 && (await ht.textContent(".tur-kotak h3")).includes("Salam"), "HP dosen: kembali ke halaman → laci menu tertutup otomatis");
+  await ht.screenshot({ path: path.join(SS, "24-tur-dosen-hp-salam.png") });
+  await ht.tap(".tur-kotak [data-tur-lewati]"); await ht.waitForSelector(".tur", { state: "detached" });
+  await ctxHT.close();
+}
+// mahasiswa: tur awal & tur ujian
+const kirimApi = (fn, args) => fetch(BASE + "/functions/v1/api", { method: "POST", headers: { "Content-Type": "application/json", apikey: "uji-anon-key", Authorization: "Bearer uji-anon-key" }, body: JSON.stringify({ fn, args }) }).then((r) => r.json());
+const kt = await kirimApi("dosen", { pin: "Baru2026", aksi: "simpanKuis", data: { judul: "Kuis Tur", durasi_menit: 20, aktif: true, soal: [
+  { jenis: "PG", teks: "Satu tambah satu?", opsi: ["1", "2", "3"], kunci: 1, bobot: 1 }, { jenis: "BS", teks: "Bumi bulat.", opsi: [], kunci: true, bobot: 1 }] } });
+const KT = kt.ok.id;
+for (const [nama, opsiCtx] of [["laptop", { viewport: { width: 1280, height: 800 } }], ["hp", { ...devices["iPhone 13"] }]]) {
+  const ctxMT = await browser.newContext({ ...opsiCtx, __tur: true });
+  const mt = await ctxMT.newPage(); pantauKonsol(mt, "mhs-tur-" + nama);
+  await mt.goto(BASE + "/mahasiswa.html?kuis=" + KT);
+  const ta = await jalankanTur(mt, "mhs awal " + nama, nama === "hp" ? { "Pilih kuis": "25-tur-mhs-hp-awal" } : {});
+  cek(ta.length >= 5 && ta.some((t) => t.includes("Isi identitas")) && ta.some((t) => t.includes("Cara mengerjakan")), `mahasiswa ${nama}: tur awal otomatis (${ta.length} langkah)`);
+  await mt.fill("#inNama", "Peserta Tur " + nama); await mt.fill("#inNim", nama === "hp" ? "TUR002" : "TUR001");
+  await mt.click(`[data-mulai="${KT}"]`); await mt.click('.modal [data-v="1"]');
+  const tk = await jalankanTur(mt, "mhs ujian " + nama, nama === "hp" ? { "Berpindah soal": "25-tur-mhs-hp-ujian" } : { "Navigasi soal": "25-tur-mhs-ujian" });
+  cek(tk.includes("Sisa waktu") && (nama === "hp" ? tk.includes("Berpindah soal") && !tk.includes("Navigasi soal") : tk.includes("Navigasi soal") && !tk.includes("Berpindah soal")), `mahasiswa ${nama}: tur ujian menyesuaikan layar (${tk.length} langkah)`);
+  await mt.click("#kBantu"); await mt.waitForSelector(".tur-kotak"); await mt.click(".tur-kotak [data-tur-lewati]");
+  await mt.waitForSelector(".tur", { state: "detached" });
+  cek(await mt.evaluate(() => Number(JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("stain-kuis:"))?.[1] || "{}").pindah || 0)) === 0, `mahasiswa ${nama}: tur tidak dihitung sebagai pindah tab`);
+  await ctxMT.close();
+}
 
 // ====================== DOSEN (HP 390px) ======================
 const ctxDH = await browser.newContext({ ...devices["iPhone 13"] });
@@ -497,16 +578,16 @@ cek(await dh.isVisible('#sisi [data-hal="pantau"]') && await dh.isVisible("#sisi
 await ss(dh, "16-dosen-hp-menu-sidebar");
 await dh.touchscreen.tap(375, 420); await jeda(350);
 cek(await dh.locator("#sisi.buka").count() === 0, "HP dosen: ketuk di luar sidebar → menu tertutup");
-for (const hal of ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan", "panduan"]) {
+for (const hal of ["beranda", "pantau", "kuis", "hasil", "rekap", "pengaturan"]) {
   await dh.tap("#menuHp"); await dh.waitForSelector("#sisi.buka"); await jeda(300);
   await dh.tap(`[data-hal="${hal}"]`);
   await dh.waitForFunction(() => !document.querySelector("#utama .kerangka"), null, { timeout: 8000 }).catch(() => {});
   await jeda(300);
   await tanpaGeserHorizontal(dh, "HP dosen " + hal);
-  if (hal === "kuis" || hal === "beranda" || hal === "panduan") await ss(dh, "16-dosen-hp-" + hal);
+  if (hal === "kuis" || hal === "beranda") await ss(dh, "16-dosen-hp-" + hal);
 }
 cek(await dh.isVisible("#tBantu"), "HP dosen: tombol Panduan tetap ada di bilah atas");
-cek(await dh.locator("#sisi.buka").count() === 0 && (await dh.textContent("#tJudul")) === "Panduan", "HP dosen: pilih menu → sidebar menutup, judul halaman berganti");
+cek(await dh.locator("#sisi.buka").count() === 0 && (await dh.textContent("#tJudul")) === "Pengaturan", "HP dosen: pilih menu → sidebar menutup, judul halaman berganti");
 await dh.tap("#menuHp"); await dh.waitForSelector("#sisi.buka"); await jeda(300);
 await dh.tap('[data-hal="kuis"]'); await dh.waitForSelector(`[data-ubah="${KID}"]`);
 await dh.tap(`[data-ubah="${KID}"]`); await dh.waitForSelector(".soal-ed"); await jeda(300);

@@ -144,6 +144,13 @@ h1,h2,h3{letter-spacing:-.015em}
 .langkah li b{display:block;color:var(--tinta);font-size:14.5px}
 
 
+.kepala .bantu{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:10px;cursor:pointer}
+.kepala .bantu:hover{background:rgba(255,255,255,.16)}
+.kepala .bantu svg.ik{width:16px;height:16px;color:var(--emas)}
+body.kerja .kepala .bantu{display:none}
+.batang .bantu-k{flex:none;width:38px;height:38px;border-radius:11px;border:1.5px solid var(--garis);background:#fff;color:var(--z7);display:grid;place-items:center;cursor:pointer}
+.batang .bantu-k:hover{border-color:#bfe9d6;background:#f7fcf9}
+@media(max-width:420px){.kepala .bantu span{display:none}.kepala .bantu{padding:8px}}
 /* ---------- cara mengerjakan ---------- */
 .cara{margin-top:28px}
 .cara .kepala-bag{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
@@ -360,6 +367,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
   <div class="kanan">
     <span class="tgl" id="tglHariIni"></span>
     <span class="label">Kuis Online</span>
+    <button type="button" class="bantu" id="tBantuM" title="Tur panduan"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Panduan</span></button>
   </div>
 </header>
 
@@ -452,6 +460,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
     <div class="dlm">
       <div class="ttl"><b id="kJudul">Kuis</b><small><span id="kTerjawab">0/0 terjawab</span> · <span class="status-simpan" id="kSimpan">Tersimpan otomatis</span> · <span class="sinyal" id="kSinyal">Terhubung</span></small></div>
       <div class="waktu" id="kWaktu" role="timer" aria-live="off">--:--</div>
+      <button type="button" class="bantu-k" id="kBantu" title="Panduan ujian" aria-label="Panduan ujian"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></button>
     </div>
     <div class="progres"><i id="kProgres"></i></div>
   </div>
@@ -528,6 +537,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
 <div class="toast" id="toast" role="status"></div>
 <div id="modalWadah"></div>
 
+<script src="tur.js"></script>
 <script src="config.js"></script>
 <script>
 "use strict";
@@ -630,6 +640,7 @@ function tampilDaftar() {
     return;
   }
   el.innerHTML = daftar.map(kartuKuis).join("");
+  if (!$("#vAwal").hidden) turOtomatisMhs("awal");
 }
 async function muatInfo() {
   try {
@@ -718,6 +729,7 @@ function masukKerja(r, tersimpan) {
   if (r.lanjut) toast(Object.keys(jawaban).length ? "Melanjutkan kuis. Jawaban Anda sebelumnya dipulihkan." : "Melanjutkan kuis yang sudah dimulai.", "sukses");
   sudahPeringatan = {};
   clearInterval(jam); jam = setInterval(detak, 1000); detak();
+  turOtomatisMhs("kerja");
 }
 function renderSoal() {
   const html = S.soal.map((s, i) => {
@@ -1056,6 +1068,37 @@ if (KONFIG_KOSONG) {
 } else {
   isiIdentitas(); cekBelumTerkirim(); muatInfo();
 }
+
+/* =========================== TUR PANDUAN =========================== */
+const TUR_MHS = {
+  awal: [
+    { judul: "Selamat datang", isi: `<p>Tur singkat ini menunjukkan cara mengikuti kuis dari awal sampai melihat nilai. Tekan <b>Lanjut</b>, atau <b>Lewati</b> bila sudah paham.</p>` },
+    { el: ".panel .identitas", judul: "1. Isi identitas", isi: `<p>Tulis <b>nama lengkap</b> dan <b>NIM</b> tanpa spasi. Data ini diingat di perangkat ini untuk kuis berikutnya.</p><div class="tur-cat">Satu NIM hanya bisa mengerjakan setiap kuis satu kali, jadi periksa lagi sebelum menekan Mulai.</div>` },
+    { el: "#daftarKuis", judul: "2. Pilih kuis", isi: `<p>Setiap kartu menampilkan status, durasi, dan jumlah soal. Tekan <b>Mulai Kuis</b> pada kuis yang <b>Terbuka</b>. Waktu langsung berjalan setelah Anda mengonfirmasi.</p><p>Kuis yang sudah ditutup menampilkan tombol <b>Lihat nilai &amp; pembahasan</b>.</p>` },
+    { el: "#pitaLanjut .pita", judul: "Lanjutkan kuis", isi: `<p>Anda punya kuis yang belum dikirim di perangkat ini. Tekan tombolnya untuk melanjutkan dengan jawaban yang tersimpan.</p>` },
+    { el: ".cara-grid", judul: "3. Cara mengerjakan", isi: `<ul><li>Jawaban <b>tersimpan otomatis</b>. Jika halaman tertutup, buka lagi tautan yang sama dengan nama dan NIM yang sama.</li><li>Keluar dari halaman ujian (membuka aplikasi atau tab lain) <b>dicatat</b> dan terlihat oleh dosen.</li><li>Jika waktu habis, jawaban <b>terkirim otomatis</b>.</li></ul>` },
+    { el: ".jenis-j", judul: "4. Jenis soal", isi: `<p>Ada lima jenis soal: pilihan ganda, pilih semua yang benar, benar/salah, isian singkat, dan esai. Esai dinilai oleh dosen, jadi nilai awal Anda bisa berstatus sementara.</p>` },
+    { el: "#tBantuM", judul: "Ulangi panduan", isi: `<p>Tekan tombol ini kapan saja untuk melihat panduan lagi. Saat mengerjakan kuis, ada tombol buku kecil di sebelah timer.</p>` },
+  ],
+  kerja: [
+    { judul: "Panduan singkat ujian", isi: `<p>Waktu Anda <b>sudah berjalan</b>, jadi panduan ini hanya beberapa langkah. Tekan <b>Lewati</b> bila sudah paham.</p>` },
+    { el: "#kWaktu", judul: "Sisa waktu", isi: `<p>Dihitung oleh server, tidak bisa dijeda. Berubah <b>kuning</b> saat sisa 5 menit dan <b>merah berkedip</b> saat sisa 1 menit. Saat habis, jawaban terkirim otomatis.</p>` },
+    { el: "#vKerja .batang .ttl small", judul: "Status jawaban", isi: `<ul><li><b>Terjawab</b>: jumlah soal yang sudah diisi.</li><li><b>Tersimpan otomatis</b>: setiap jawaban langsung disimpan di perangkat ini.</li><li><b>Terhubung / Terputus</b>: kondisi internet. Jika terputus, tetap kerjakan; pastikan tersambung lagi saat menekan Kirim.</li></ul>` },
+    { el: () => $("#kSoal .soal.tampil") || $("#kSoal .soal"), judul: "Menjawab soal", isi: `<p>Ketuk pilihan untuk menjawab; jawaban bisa diubah kapan saja sebelum dikirim. Pada soal <b>pilih semua yang benar</b>, ketuk lebih dari satu. Soal isian dan esai diketik di kotak jawaban.</p><p>Gambar soal bisa diketuk untuk diperbesar.</p>` },
+    { el: ".nav-hp", judul: "Berpindah soal", isi: `<p><b>‹ Sebelumnya</b> dan <b>Berikutnya ›</b> berpindah soal; bisa juga menggeser layar ke kiri/kanan. Tombol tengah membuka <b>peta nomor soal</b>. Di soal terakhir, tombol kanan berubah menjadi <b>Kirim ✓</b>.</p>` },
+    { el: () => $("#kNav")?.closest(".kartu"), judul: "Navigasi soal", isi: `<p>Ketuk nomor untuk melompat ke soal itu. Nomor <b>hijau</b> sudah dijawab. Tekan <b>Kirim Jawaban</b> bila selesai; nomor yang belum dijawab akan ditampilkan lebih dulu.</p>` },
+    { el: "#kBantu", judul: "Panduan lagi", isi: `<p>Tekan tombol ini bila ingin melihat panduan ini lagi. Selamat mengerjakan!</p><div class="tur-cat">Tetap di halaman ini sampai selesai. Keluar dari halaman ujian dicatat.</div>` },
+  ],
+};
+function mulaiTurMhs(nama) {
+  Tur.tandai("mhs-" + nama);
+  Tur.mulai(TUR_MHS[nama], { label: nama === "kerja" ? "Panduan ujian" : "Panduan", teksSelesai: nama === "kerja" ? "Mulai mengerjakan" : "Selesai" });
+}
+function turOtomatisMhs(nama) {
+  setTimeout(() => { if (!Tur.sudah("mhs-" + nama) && !Tur.sedangJalan() && !$(".modal")) mulaiTurMhs(nama); }, 500);
+}
+$("#tBantuM").onclick = () => mulaiTurMhs("awal");
+$("#kBantu").onclick = () => mulaiTurMhs("kerja");
 </script>
 </body>
 </html>

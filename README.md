@@ -187,11 +187,13 @@ status koneksi mahasiswa; tombol **Waktu** di Pantau/Hasil untuk menambah waktu 
 Beranda dosen padat (sedang mengerjakan, sebaran nilai A–E, "perlu perhatian"); menu dosen di
 sidebar (di HP menjadi laci lewat tombol ☰).
 
-**Panduan:** menu **Panduan** di sidebar dosen berisi bilah alur kerja 5 langkah, kotak penjelasan
-tiap fitur (langkah, tips, dan tombol langsung ke menunya), tanya jawab masalah umum, serta kolom
-cari. Tombol **Panduan** di bilah atas langsung membuka kotak untuk halaman yang sedang dibuka.
-Halaman mahasiswa menampilkan kartu **Cara mengerjakan kuis** (4 langkah) dan **Jenis soal & cara
-menjawab**.
+**Panduan interaktif (tur):** tanpa menu tambahan. Saat sebuah halaman dibuka pertama kali di
+suatu perangkat, bagian-bagian layar disorot satu per satu dengan kotak penjelasan (Lewati /
+Kembali / Lanjut; tombol panah dan Esc juga bisa). Dosen punya tur untuk Beranda + sidebar, Kuis,
+editor soal, Pantau, Hasil, rincian jawaban, analisis butir, Rekap, dan Pengaturan. Tur bisa
+diulang lewat tombol **Panduan** (ikon buku) di bilah atas. Mahasiswa mendapat tur halaman awal
+dan tur singkat saat mulai ujian (tombol buku di samping timer untuk mengulang). Kode tur ada di
+`tur.js`.
 
 **Dosen:** login PIN (tampil/sembunyi; jeda 1,5 detik bila salah; 10 kali salah dari satu jaringan
 mengunci jaringan itu 15 menit, sedangkan perangkat yang pernah login tidak ikut terkunci; setelah
@@ -251,7 +253,7 @@ ANSWER: Mustalah Hadis; Musthalah al-Hadits
 cd pengujian && npm install && npx playwright install chromium
 node server.mjs &          # server uji + database tiruan di http://localhost:8787
 node uji-api.mjs           # 55 uji API (paginasi, race condition, token & kunci PIN, koreksi, esai, gambar, waktu tambahan)
-node uji-e2e.mjs           # 111 uji Playwright: dosen + mahasiswa laptop & HP, panduan
+node uji-e2e.mjs           # uji Playwright: dosen + mahasiswa laptop & HP, termasuk tur panduan
 ```
 Uji terhadap Supabase asli: `BASE_SUPABASE=https://xxx.supabase.co ANON=eyJ... PIN=... node uji-supabase.mjs`
 (membuat kuis uji lalu menghapusnya kembali).
