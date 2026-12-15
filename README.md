@@ -130,6 +130,10 @@ Lakukan **berurutan**:
    `supabase/functions/api/index.ts` → **Deploy**.
 4. Login ulang di panel dosen.
 
+**Sulit membuka/menyalin `index.ts` dari tablet?** Buka `…/alat/salin-kode.html` di situs Anda
+(misalnya `https://NAMA-AKUN.github.io/NAMA-REPO/alat/salin-kode.html`). Halaman itu punya tombol
+**Salin SQL** dan **Salin kode server** sehingga tidak perlu memilih teks panjang secara manual.
+
 Bila langkah 2 terlewat, kuis lama tetap jalan, tetapi menyimpan soal esai/gambar menampilkan
 pesan *"Database perlu diperbarui…"*.
 

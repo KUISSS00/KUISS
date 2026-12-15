@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Salin Kode Pembaruan Server</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:#f4f7f6;color:#0f172a;padding:16px}
+.k{max-width:860px;margin:0 auto 16px;background:#fff;border-radius:14px;padding:18px;box-shadow:0 8px 24px -14px rgba(6,78,59,.35);border-top:4px solid #fbbf24}
+h1{color:#064e3b;font-size:21px;margin:0 0 6px}
+h2{color:#064e3b;font-size:17px;margin:0 0 4px;display:flex;gap:10px;align-items:center}
+.no{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#064e3b;color:#fbbf24;font-size:14px;flex:none}
+p,li{color:#334155;font-size:15px;line-height:1.55}
+ol{padding-left:20px;margin:8px 0}
+.tombol{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button,a.btn{font:inherit;font-weight:700;padding:13px 18px;border-radius:10px;border:0;background:#047857;color:#fff;cursor:pointer;text-decoration:none;flex:1 1 200px;text-align:center}
+button.ke2,a.btn{background:#fff;color:#064e3b;border:1.5px solid #a7f3d0}
+button:disabled{opacity:.5;cursor:wait}
+.st{font-size:14px;padding:9px 12px;border-radius:9px;background:#f1f5f9;color:#334155}
+.st.ok{background:#ecfdf5;color:#065f46}
+.st.gagal{background:#fef2f2;color:#991b1b}
+textarea{width:100%;height:180px;font:12px/1.45 ui-monospace,Consolas,monospace;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px;background:#f8fafc;color:#0f172a}
+.cat{font-size:13px;color:#64748b}
+b.h{color:#064e3b}
+</style>
+</head>
+<body>
+<div class="k">
+  <h1>Salin kode pembaruan server (versi 3)</h1>
+  <p>Halaman ini mengambil kode terbaru dari repo, lalu menyalinnya dengan satu tombol. Kode ini <b>tidak berisi kunci rahasia atau PIN</b>; kunci server sudah tersimpan di Supabase.</p>
+  <p class="cat">Kerjakan dari atas ke bawah. Buka Supabase di tab lain, lalu kembali ke halaman ini untuk menyalin.</p>
+</div>
+
+<div class="k" id="kartuSql">
+  <h2><span class="no">1</span> Perbarui database (migrasi-03.sql)</h2>
+  <ol>
+    <li>Tekan <b class="h">Salin SQL</b> di bawah.</li>
+    <li>Supabase → <b>SQL Editor</b> → <b>New query</b> → tempel → <b>Run</b>.</li>
+    <li>Harus muncul <i>Success. No rows returned</i>.</li>
+  </ol>
+  <div class="tombol">
+    <button data-salin="sql" disabled>Salin SQL</button>
+  </div>
+  <div class="st" data-st="sql">Memuat…</div>
+  <p class="cat">Bila tombol salin tidak berfungsi: ketuk kotak di bawah, tekan lama → <b>Pilih semua</b> → <b>Salin</b>.</p>
+  <textarea data-isi="sql" readonly></textarea>
+</div>
+
+<div class="k" id="kartuTs">
+  <h2><span class="no">2</span> Perbarui server (Edge Function <i>api</i>)</h2>
+  <ol>
+    <li>Tekan <b class="h">Salin kode server</b> di bawah.</li>
+    <li>Supabase → <b>Edge Functions</b> → <b>api</b> → tab <b>Code</b>.</li>
+    <li>Klik di dalam kotak kode → tekan <b>Ctrl+A</b> (di tablet: tekan lama → <b>Pilih semua</b>) → hapus.</li>
+    <li>Tempel → tekan <b>Deploy</b> (pojok kanan bawah) → tunggu sampai selesai.</li>
+    <li>Pastikan baris pertama kode di Supabase adalah <code>// deno-lint-ignore-file no-explicit-any</code> dan baris terakhir <code>Deno.serve(tangani);</code></li>
+  </ol>
+  <div class="tombol">
+    <button data-salin="ts" disabled>Salin kode server</button>
+    <button class="ke2" data-unduh="ts" disabled>Unduh index.ts</button>
+  </div>
+  <div class="st" data-st="ts">Memuat…</div>
+  <p class="cat">Bila tombol salin tidak berfungsi: ketuk kotak di bawah, tekan lama → <b>Pilih semua</b> → <b>Salin</b>.</p>
+  <textarea data-isi="ts" readonly></textarea>
+</div>
+
+<div class="k">
+  <h2><span class="no">3</span> Login ulang</h2>
+  <p>Buka panel dosen dan masuk lagi dengan PIN. Login lama otomatis berakhir.</p>
+  <div class="tombol"><a class="btn" href="../dosen.html">Buka panel dosen</a></div>
+</div>
+
+<script>
+const RAW = "https://raw.githubusercontent.com/KUISSS00/KUISS/main/";
+const BERKAS = {
+  sql: { jalur: "supabase/migrasi-03.sql", awal: "-- ====", akhir: "notify pgrst, 'reload schema';", nama: "migrasi-03.sql" },
+  ts: { jalur: "supabase/functions/api/index.ts", awal: "// deno-lint-ignore-file", akhir: "Deno.serve(tangani);", nama: "index.ts" },
+};
+const isi = {};
+const $ = (s) => document.querySelector(s);
+
+async function ambil(k) {
+  const b = BERKAS[k];
+  // Situs GitHub Pages (asal yang sama), lalu cadangan dari raw.githubusercontent.com
+  for (const url of ["../" + b.jalur + "?v=" + Date.now(), RAW + b.jalur + "?v=" + Date.now()]) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) continue;
+      const t = await r.text();
+      if (t.trimStart().startsWith(b.awal) && t.trimEnd().endsWith(b.akhir)) return t;
+    } catch (_) { /* coba sumber berikutnya */ }
+  }
+  throw new Error("gagal");
+}
+
+function status(k, teks, kelas) {
+  const el = $(`[data-st="${k}"]`);
+  el.textContent = teks;
+  el.className = "st " + (kelas || "");
+}
+
+async function salin(k) {
+  const t = isi[k];
+  let berhasil = false;
+  try { await navigator.clipboard.writeText(t); berhasil = true; } catch (_) {
+    const ta = $(`[data-isi="${k}"]`);
+    ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+    try { berhasil = document.execCommand("copy"); } catch (_) { berhasil = false; }
+  }
+  if (berhasil) status(k, `✓ Tersalin (${hitungBaris(t)} baris). Sekarang tempel di Supabase.`, "ok");
+  else status(k, "Tombol salin tidak didukung browser ini. Salin manual dari kotak di bawah (tekan lama → Pilih semua → Salin).", "gagal");
+}
+
+function unduh(k) {
+  const blob = new Blob([isi[k]], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = BERKAS[k].nama;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const hitungBaris = (t) => t.split("\n").length.toLocaleString("id-ID");
+
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-salin]"); if (s) salin(s.dataset.salin);
+  const u = e.target.closest("[data-unduh]"); if (u) unduh(u.dataset.unduh);
+});
+
+for (const k of Object.keys(BERKAS)) {
+  ambil(k).then((t) => {
+    isi[k] = t;
+    $(`[data-isi="${k}"]`).value = t;
+    document.querySelectorAll(`[data-salin="${k}"],[data-unduh="${k}"]`).forEach((b) => (b.disabled = false));
+    status(k, `Siap disalin: ${hitungBaris(t)} baris.`);
+  }).catch(() => {
+    status(k, "Gagal memuat kode. Periksa internet lalu muat ulang halaman ini.", "gagal");
+  });
+}
+</script>
+</body>
+</html>
