@@ -383,7 +383,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
         <input class="input" id="inNama" autocomplete="name" maxlength="100" placeholder="Contoh: Muhammad Rizki">
         <label class="label" for="inNim">NIM</label>
         <input class="input" id="inNim" inputmode="text" autocomplete="off" maxlength="30" placeholder="Contoh: 2301010001">
-        <div class="catatan"><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>Satu NIM hanya dapat mengerjakan setiap kuis <b>satu kali</b>. Periksa kembali sebelum memulai.</span></div>
+        <div class="catatan"><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>Setiap <b>nama</b> dan setiap <b>NIM</b> hanya dapat mengerjakan sebuah kuis <b>satu kali</b>. Periksa kembali sebelum memulai.</span></div>
       </section>
       <section>
         <span class="atasjudul">Langkah 2</span>
@@ -400,7 +400,7 @@ textarea.input{resize:vertical;min-height:150px;line-height:1.6}
         <p>Baca empat hal ini agar ujian Anda berjalan lancar.</p>
       </div>
       <div class="cara-grid">
-        <div class="cara-k"><span class="n">1</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><b>Isi nama dan NIM dengan benar</b><p>Satu NIM hanya bisa mengerjakan setiap kuis satu kali. Waktu mulai berjalan saat Anda menekan Mulai.</p></div>
+        <div class="cara-k"><span class="n">1</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><b>Isi nama dan NIM dengan benar</b><p>Setiap nama dan setiap NIM hanya bisa mengerjakan sebuah kuis satu kali. Waktu mulai berjalan saat Anda menekan Mulai.</p></div>
         <div class="cara-k"><span class="n">2</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></i><b>Jawaban tersimpan otomatis</b><p>Jika halaman tertutup atau internet putus, buka lagi tautan yang sama dengan nama dan NIM yang sama.</p></div>
         <div class="cara-k awas"><span class="n">3</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="m9 9 6 4M15 9l-6 4"/></svg></i><b>Tetap di halaman ujian</b><p>Membuka aplikasi atau tab lain <b>dicatat</b> dan terlihat oleh dosen.</p></div>
         <div class="cara-k"><span class="n">4</span><i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><b>Terkirim otomatis saat waktu habis</b><p>Periksa nomor soal yang belum dijawab sebelum menekan Kirim. Waktu tidak dapat dijeda.</p></div>
@@ -1013,7 +1013,7 @@ if (KONFIG_KOSONG) {
 const TUR_MHS = {
   awal: [
     { judul: "Selamat datang", isi: `<p>Tur singkat ini menunjukkan cara mengikuti kuis dari awal sampai jawaban terkirim. Tekan <b>Lanjut</b>, atau <b>Lewati</b> bila sudah paham.</p>` },
-    { el: ".panel .identitas", judul: "1. Isi identitas", isi: `<p>Tulis <b>nama lengkap</b> dan <b>NIM</b> tanpa spasi. Data ini diingat di perangkat ini untuk kuis berikutnya.</p><div class="tur-cat">Satu NIM hanya bisa mengerjakan setiap kuis satu kali, jadi periksa lagi sebelum menekan Mulai.</div>` },
+    { el: ".panel .identitas", judul: "1. Isi identitas", isi: `<p>Tulis <b>nama lengkap</b> dan <b>NIM</b> tanpa spasi. Data ini diingat di perangkat ini untuk kuis berikutnya.</p><div class="tur-cat">Setiap nama dan setiap NIM hanya bisa mengerjakan sebuah kuis satu kali, jadi periksa lagi sebelum menekan Mulai.</div>` },
     { el: "#daftarKuis", judul: "2. Pilih kuis", isi: `<p>Setiap kartu menampilkan status, durasi, dan jumlah soal. Tekan <b>Mulai Kuis</b> pada kuis yang <b>Terbuka</b>. Waktu langsung berjalan setelah Anda mengonfirmasi.</p><p>Kuis yang sudah ditutup menampilkan tombol <b>Lihat pembahasan</b>.</p>` },
     { el: "#pitaLanjut .pita", judul: "Lanjutkan kuis", isi: `<p>Anda punya kuis yang belum dikirim di perangkat ini. Tekan tombolnya untuk melanjutkan dengan jawaban yang tersimpan.</p>` },
     { el: ".cara-grid", judul: "3. Cara mengerjakan", isi: `<ul><li>Jawaban <b>tersimpan otomatis</b>. Jika halaman tertutup, buka lagi tautan yang sama dengan nama dan NIM yang sama.</li><li>Keluar dari halaman ujian (membuka aplikasi atau tab lain) <b>dicatat</b> dan terlihat oleh dosen.</li><li>Jika waktu habis, jawaban <b>terkirim otomatis</b>.</li></ul>` },

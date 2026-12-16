@@ -1388,7 +1388,7 @@ p{color:#334155;line-height:1.55}.u{font-size:12px;color:#64748b;word-break:brea
 <div class="i"><p style="margin:0;color:#b45309;font-weight:700;font-size:13px;letter-spacing:.5px">UNDANGAN MENGERJAKAN KUIS</p><h1>${esc(k.judul)}</h1>
 ${k.deskripsi ? `<p>${esc(k.deskripsi)}</p>` : ""}
 <div class="m"><span>${k.jumlah_soal} soal</span><span>${k.durasi_menit} menit</span>${k.buka ? `<span>Buka: ${esc(fmtWaktu(k.buka))}</span>` : ""}${k.tutup ? `<span>Tutup: ${esc(fmtWaktu(k.tutup))}</span>` : ""}</div>
-<p>Siapkan nama lengkap dan NIM. Waktu berjalan sejak menekan <b>Mulai</b> dan jawaban terkirim otomatis saat waktu habis. Satu NIM hanya dapat mengerjakan satu kali.</p>
+<p>Siapkan nama lengkap dan NIM. Waktu berjalan sejak menekan <b>Mulai</b> dan jawaban terkirim otomatis saat waktu habis. Setiap nama dan setiap NIM hanya dapat mengerjakan satu kali.</p>
 <a class="t" href="${esc(url)}">Kerjakan Kuis →</a><div class="u">${esc(url)}</div></div></div></body></html>`;
   unduh(`undangan-${namaFile(k.judul)}.html`, html, "text/html;charset=utf-8");
   toast("File undangan diunduh.", "sukses");

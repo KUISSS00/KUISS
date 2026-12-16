@@ -371,6 +371,22 @@ async function pesanSudahMengerjakan(kuisId: string, nim: string): Promise<strin
   return `NIM ${nim} sudah mengerjakan kuis ini. Setiap NIM hanya dapat mengerjakan satu kali.`;
 }
 
+/**
+ * Satu NAMA hanya boleh mengerjakan satu kuis satu kali (selain satu NIM).
+ * Nama dibandingkan tanpa membedakan huruf besar/kecil dan spasi ganda.
+ * NIM pemakai lain tidak disebutkan dalam pesan.
+ */
+async function pesanNamaDipakai(kuisId: string, nama: string, nim: string): Promise<string | null> {
+  const kunci = normNama(nama);
+  const [sesi, log] = await Promise.all([
+    ambilSemua(() => db().from("sesi").select("id,nim,nama").eq("kuis_id", kuisId).order("id")),
+    ambilSemua(() => db().from("log_jawaban").select("id,nim,nama").eq("kuis_id", kuisId).order("id")),
+  ]);
+  const bentrok = [...sesi, ...log].some((r: any) => r.nim !== nim && normNama(r.nama) === kunci);
+  if (!bentrok) return null;
+  return `Nama "${nama}" sudah dipakai untuk mengerjakan kuis ini. Setiap nama dan setiap NIM hanya dapat mengerjakan satu kali. Jika ada mahasiswa lain dengan nama yang sama persis, hubungi dosen.`;
+}
+
 async function mulai(args: any, ulang = false): Promise<any> {
   const nama = teks(args?.nama, 100);
   const nim = normNim(args?.nim);
@@ -396,6 +412,8 @@ async function mulai(args: any, ulang = false): Promise<any> {
     }
     return paketSesi(k, lama, await ambilSoal(k.id), true);
   }
+  const namaDipakai = await pesanNamaDipakai(k.id, nama, nim);
+  if (namaDipakai) gagal(namaDipakai);
 
   const st = statusKuis(k);
   if (st === "nonaktif") gagal("Kuis ini sedang ditutup oleh dosen.");
@@ -427,9 +445,9 @@ async function mulai(args: any, ulang = false): Promise<any> {
   };
   const { data, error } = await db().from("sesi").insert(baris).select().single();
   if (error) {
-    // Dua permintaan bersamaan untuk NIM yang sama: constraint unik memutuskan.
+    // Dua permintaan bersamaan untuk NIM atau nama yang sama: constraint unik memutuskan.
     if (adalahDuplikat(error) && !ulang) return await mulai(args, true);
-    if (adalahDuplikat(error)) gagal("NIM ini sedang dipakai mengerjakan kuis ini.");
+    if (adalahDuplikat(error)) gagal("NIM atau nama ini sedang dipakai mengerjakan kuis ini.");
     throw error;
   }
   return paketSesi(k, data, soal, false);

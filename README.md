@@ -173,7 +173,9 @@ ditampilkan kanan-ke-kiri dengan huruf Arab yang jelas. **Mahasiswa tidak pernah
 nilainya**: setelah mengirim hanya muncul "Jawaban Anda telah terkirim" (server tidak mengirim skor,
 jumlah benar, maupun poin). Nilai hanya terlihat di panel dosen. Setelah kuis ditutup, mahasiswa
 dapat membuka tautan lagi (nama + NIM sama) untuk membaca pembahasan.
-Satu NIM hanya sekali per kuis (dijaga constraint unik di database).
+Satu NIM hanya sekali per kuis, dan **satu nama juga hanya sekali per kuis** (tanpa membedakan huruf
+besar/kecil dan spasi ganda; NIM pemakai nama itu tidak disebutkan). Keduanya dijaga di server dan
+oleh indeks unik di database (`migrasi-03.sql`).
 
 **Jenis soal:** PG (pilihan ganda), PGK (kunci ganda, nilai penuh bila semua tepat), BS
 (benar/salah), IS (isian singkat; jawaban diterima dipisah `;`, tidak peka huruf besar/kecil

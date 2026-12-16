@@ -188,6 +188,13 @@ await m.click('.modal [data-v="1"]');
 await m.waitForFunction(() => document.querySelector("#toast").textContent.includes("sudah mengerjakan"));
 await m.waitForSelector("#vHasil:not([hidden])"); await jeda(600);
 cek(await hanyaTerkirim(m) && await m.isHidden("#vKerja"), "NIM yang sama tidak bisa mengulang, konfirmasi terkirim ditampilkan");
+// nama sama, NIM lain → ditolak
+await m.click("#btnKembali"); await m.waitForSelector(`[data-mulai="${KID}"]`);
+await m.fill("#inNama", "ahmad  FAUZAN"); await m.fill("#inNim", "2301019999");
+await m.click(`[data-mulai="${KID}"]`); await m.click('.modal [data-v="1"]');
+await m.waitForFunction(() => document.querySelector("#toast").textContent.includes("sudah dipakai"));
+cek(await m.isHidden("#vKerja") && !(await m.textContent("#toast")).includes("2301010001"), "nama yang sama dengan NIM lain tidak bisa mengerjakan kuis yang sama (NIM pemilik tidak disebut)");
+await m.fill("#inNama", "Ahmad Fauzan"); await m.fill("#inNim", "2301010001");
 
 // ====================== MAHASISWA (HP 390px) ======================
 const ctxH = await browser.newContext({ ...devices["iPhone 13"] });

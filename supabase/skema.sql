@@ -60,6 +60,8 @@ create table if not exists public.sesi (
   terakhir       timestamptz,                  -- sinyal terakhir dari perangkat
   unique (kuis_id, nim)          -- satu NIM hanya sekali per kuis
 );
+-- satu nama (tanpa membedakan huruf besar/kecil) hanya sekali per kuis
+create unique index if not exists sesi_kuis_nama_unik on public.sesi (kuis_id, lower(nama));
 
 -- ---------- Jawaban & nilai ----------
 create table if not exists public.log_jawaban (

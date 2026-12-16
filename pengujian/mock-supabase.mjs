@@ -6,7 +6,7 @@ export const MAX_ROWS = 1000;
 const skema = {
   kuis: { pk: "id", unik: [["id"]], def: () => ({ deskripsi: "", durasi_menit: 30, buka: null, tutup: null, aktif: false, acak_soal: false, tampil_nilai: "segera", dibuat: new Date().toISOString(), diubah: new Date().toISOString() }) },
   soal: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "no"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ opsi: [], bobot: 1, gambar: null, pembahasan: "" }) },
-  sesi: { pk: "id", unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ id: crypto.randomUUID(), urutan: {}, mulai: new Date().toISOString(), selesai: null, pindah_tab: 0, tambahan_menit: 0, terakhir: null }) },
+  sesi: { pk: "id", unik: [["id"], ["kuis_id", "nim"], ["kuis_id", (r) => String(r.nama ?? "").toLowerCase()]], fk: { kuis_id: ["kuis", "cascade"] }, def: () => ({ id: crypto.randomUUID(), urutan: {}, mulai: new Date().toISOString(), selesai: null, pindah_tab: 0, tambahan_menit: 0, terakhir: null }) },
   log_jawaban: { pk: "id", identity: true, unik: [["id"], ["kuis_id", "nim"]], fk: { kuis_id: ["kuis", "cascade"], sesi_id: ["sesi", "setnull"] }, def: () => ({ jawaban: {}, poin: 0, poin_maks: 0, skor: 0, benar: 0, jumlah: 0, detail: {}, koreksi: {}, mulai: null, waktu_kirim: new Date().toISOString(), durasi_detik: 0, otomatis: false, sesi_id: null, pindah_tab: 0 }) },
   config: { pk: "kunci", unik: [["kunci"]], def: () => ({ nilai: "" }) },
 };
@@ -27,8 +27,9 @@ const err = (code, message) => ({ code, message, details: null, hint: null });
 
 function cekUnik(tabel, row, kecuali) {
   for (const cols of skema[tabel].unik) {
-    const bentrok = data[tabel].find((r) => r !== kecuali && cols.every((c) => r[c] === row[c]));
-    if (bentrok) return err("23505", `duplicate key value violates unique constraint "${tabel}_${cols.join("_")}_key"`);
+    const nilai = (r, c) => (typeof c === "function" ? c(r) : r[c]); // kolom atau ekspresi (indeks lower(nama))
+    const bentrok = data[tabel].find((r) => r !== kecuali && cols.every((c) => nilai(r, c) === nilai(row, c)));
+    if (bentrok) return err("23505", `duplicate key value violates unique constraint "${tabel}_${cols.map((c) => (typeof c === "function" ? "ekspr" : c)).join("_")}_key"`);
   }
   return null;
 }

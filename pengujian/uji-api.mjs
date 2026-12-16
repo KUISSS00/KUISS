@@ -59,6 +59,10 @@ lulus("mulai → 4 soal, token, sisa ~600 dtk");
   assert.ok(rs.every((r) => r.ok && r.ok.sesi === rs[0].ok.sesi)); lulus("5 mulai paralel NIM sama → 1 sesi (constraint)"); }
 // orang lain dengan NIM sama
 { const e = await api("mulai", { kuis: K, nama: "Orang Lain", nim: "2301001" }); assert.match(e.err, /sedang dipakai/); lulus("NIM sama nama beda ditolak"); }
+{ const e = await api("mulai", { kuis: K, nama: "  ALI   akbar ", nim: "2309999" });
+  assert.match(e.err, /Nama "ALI akbar" sudah dipakai/); assert.ok(!e.err.includes("2301001"), "NIM orang lain tidak boleh disebut");
+  assert.equal((await uji("data")).sesi.filter((s) => s.kuis_id === K && s.nim === "2309999").length, 0);
+  lulus("nama sama (beda huruf besar/spasi) dengan NIM lain ditolak, NIM pemilik tidak dibocorkan"); }
 { const r = await ok("mulai", { kuis: K, nama: "ali  akbar", nim: "2301001" }); assert.equal(r.sesi, m.sesi); assert.ok(r.lanjut); lulus("lanjut sesi dengan nama sama"); }
 
 // kirim jawaban benar semua
@@ -109,6 +113,20 @@ assert.ok(ds.terkunci);
 // status, reset
 { await dosen("status", { id: K, aktif: false }); const e = await api("mulai", { kuis: K, nama: "Eka", nim: "2301005" }); assert.match(e.err, /ditutup/); lulus("kuis ditutup → tidak bisa mulai"); await dosen("status", { id: K, aktif: true }); }
 { await dosen("reset", { id: K, nim: "2301004" }); const r = await ok("mulai", { kuis: K, nama: "Dedi", nim: "2301004" }); assert.ok(!r.lanjut); lulus("reset mahasiswa → bisa mulai lagi"); }
+// satu nama hanya sekali per kuis: setelah mengirim, permintaan bersamaan, kuis lain, dan setelah reset
+{ const { id: KR } = await dosen("simpanKuis", { judul: "Nama kembar", durasi_menit: 5, aktif: true, soal: [soal[2]] });
+  const a = await ok("mulai", { kuis: KR, nama: "Zahra Aulia", nim: "2308001" });
+  await ok("kirim", { sesi: a.sesi, token: a.token, jawaban: {} });
+  const e1 = await api("mulai", { kuis: KR, nama: "zahra aulia", nim: "2308002" }); assert.match(e1.err, /sudah dipakai/);
+  const rs = await Promise.all(["2308011", "2308012", "2308013", "2308014"].map((nim) => api("mulai", { kuis: KR, nama: "Rina Kembar", nim })));
+  assert.equal(rs.filter((r) => r.ok).length, 1, "tepat satu yang boleh mulai"); assert.ok(rs.filter((r) => r.err).every((r) => /nama|sedang dipakai/i.test(r.err)));
+  const pemenang = ["2308011", "2308012", "2308013", "2308014"][rs.findIndex((r) => r.ok)];
+  const lain = await ok("mulai", { kuis: K, nama: "Zahra Aulia", nim: "2308002" }); assert.ok(lain.sesi);
+  await dosen("reset", { id: KR, nim: "2308001" });
+  const b2 = await ok("mulai", { kuis: KR, nama: "Zahra Aulia", nim: "2308002" }); assert.ok(b2.sesi);
+  const ulang = await ok("mulai", { kuis: KR, nama: "RINA KEMBAR", nim: pemenang }); assert.ok(ulang.lanjut);
+  await dosen("reset", { id: K, nim: "2308002" }); await dosen("hapusKuis", { id: KR });
+  lulus("satu nama hanya sekali per kuis (juga setelah mengirim & 4 permintaan bersamaan); kuis lain & setelah reset boleh; lanjut sesi sendiri tetap bisa"); }
 
 // jadwal buka/tutup
 { const besok = new Date(Date.now() + 86400e3).toISOString();

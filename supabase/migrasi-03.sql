@@ -10,6 +10,7 @@
 --   • Pembahasan soal (tampil ke mahasiswa setelah kuis ditutup)
 --   • Catatan pindah tab / keluar halaman ujian
 --   • Waktu tambahan per mahasiswa
+--   • Satu nama hanya dapat mengerjakan satu kuis satu kali (selain NIM)
 -- =====================================================================
 
 -- ---------- soal: jenis esai, gambar, pembahasan ----------
@@ -39,5 +40,18 @@ on conflict (id) do update
   set public = true,
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
+
+-- ---------- Satu nama hanya sekali per kuis ----------
+-- Selain NIM, nama yang sama (tanpa membedakan huruf besar/kecil) tidak boleh
+-- mengerjakan kuis yang sama dua kali. Server sudah memeriksa ini; indeks unik
+-- di bawah menjaga bila dua permintaan datang bersamaan. Bila data lama sudah
+-- berisi nama kembar dalam satu kuis, indeks dilewati (pemeriksaan server tetap
+-- berlaku) dan muncul pemberitahuan.
+do $$
+begin
+  create unique index if not exists sesi_kuis_nama_unik on public.sesi (kuis_id, lower(nama));
+exception when unique_violation then
+  raise notice 'Ada nama kembar pada kuis yang sama di data lama; indeks sesi_kuis_nama_unik dilewati.';
+end $$;
 
 notify pgrst, 'reload schema';
